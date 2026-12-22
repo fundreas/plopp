@@ -1,0 +1,79 @@
+# Builds the Web export and publishes it to GitHub Pages on every push to main.
+# One-time setup in the repository: Settings -> Pages -> Source: "GitHub Actions".
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the pinned Godot version
+        id: godot
+        run: |
+          version="$(tr -d '[:space:]' < .godot-version)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          # 4.7.2-stable -> 4.7.2.stable, the folder name Godot expects for templates
+          echo "templates_dir=$HOME/.local/share/godot/export_templates/${version/-/.}" >> "$GITHUB_OUTPUT"
+
+      # The export templates archive is about 1.3 GB; only the one Web template
+      # the preset uses is kept and cached.
+      - name: Cache the Web export template
+        id: templates
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.godot.outputs.templates_dir }}
+          key: godot-web-template-${{ steps.godot.outputs.version }}
+
+      - name: Download the Web export template
+        if: steps.templates.outputs.cache-hit != 'true'
+        run: |
+          base="https://github.com/godotengine/godot-builds/releases/download/${{ steps.godot.outputs.version }}"
+          curl -fsSL -o /tmp/templates.tpz "$base/Godot_v${{ steps.godot.outputs.version }}_export_templates.tpz"
+          mkdir -p "${{ steps.godot.outputs.templates_dir }}"
+          unzip -j /tmp/templates.tpz templates/web_nothreads_release.zip templates/version.txt \
+            -d "${{ steps.godot.outputs.templates_dir }}"
+          rm /tmp/templates.tpz
+
+      - name: Download Godot
+        run: |
+          base="https://github.com/godotengine/godot-builds/releases/download/${{ steps.godot.outputs.version }}"
+          curl -fsSL -o /tmp/godot.zip "$base/Godot_v${{ steps.godot.outputs.version }}_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          sudo install -m 0755 "/tmp/godot/Godot_v${{ steps.godot.outputs.version }}_linux.x86_64" /usr/local/bin/godot
+          godot --version
+
+      - name: Export for Web
+        run: |
+          godot --headless --import
+          mkdir -p build/web
+          godot --headless --export-release "Web" build/web/index.html
+          test -s build/web/index.html && test -s build/web/index.wasm && test -s build/web/index.pck
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
