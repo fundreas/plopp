@@ -5,9 +5,14 @@ extends "res://tests/test_base.gd"
 ## Squeeze, pull, blackhead, deep and boss count per level.
 const LEVEL_COUNTS := {
 	"face": [5, 5, 2, 0, 1],
-	"back": [5, 5, 3, 2, 1],
-	"chest": [5, 5, 3, 3, 1],
+	"back": [5, 5, 2, 1, 1],
+	"chest": [5, 5, 3, 2, 1],
 }
+## Most pimples on the screen per level (phase 5).
+const LEVEL_CAPS := {"face": 2, "back": 3, "chest": 3}
+## Seconds after the last pimple appeared or left before a new one comes (the plan
+## says at least 2 s; face and back wait longer so a calm round lasts 60 to 90 s).
+const LEVEL_REFILL := {"face": 3.5, "back": 3.0, "chest": 2.0}
 
 
 func run_tests() -> void:
@@ -104,7 +109,7 @@ func _test_mistakes_in_game() -> void:
 	pimple.set_thumbs([Pimple.Thumb.LEFT])
 	game.streak = 3
 	_grip(game, pimple)
-	_thumbs_to(game, pimple, 85, 0)
+	_thumbs_to(game, pimple, 90, 0)
 	_check(is_equal_approx(game.aua, 12.0), "too hard: Aua +12 (%s)" % game.aua)
 	_check_eq(game.streak, 0, "too hard: combo reset")
 	_check(_effect_texts(game).has("Zu fest!"), "too hard: text")
@@ -112,7 +117,7 @@ func _test_mistakes_in_game() -> void:
 	_check_eq(game.score, 0, "too hard: no points")
 	_thumbs_to(game, pimple, 0, 0)
 	game.streak = 3
-	_thumbs_to(game, pimple, 20, 30)
+	_thumbs_to(game, pimple, 20, 45)
 	_check(is_equal_approx(game.aua, 18.0), "wrong thumb: Aua +6 (%s)" % game.aua)
 	_check_eq(game.streak, 0, "wrong thumb: combo reset")
 	_check(_effect_texts(game).has("Falscher Daumen!"), "wrong thumb: text")
@@ -164,7 +169,7 @@ func _test_crush_in_game() -> void:
 	game.aua = 0.0
 	_grip(game, boss)
 	for i in 4:
-		_thumbs_to(game, boss, 80, 0)
+		_thumbs_to(game, boss, 85, 0)
 		_thumbs_to(game, boss, 0, 0)
 	_check(is_equal_approx(game.aua, 4 * _balancing.aua_too_hard), "boss: Aua per mistake")
 	_check_eq(boss.state, Pimple.State.PRESSING, "boss: never crushed")
@@ -312,6 +317,8 @@ func _test_sore_spot_spawning() -> void:
 	game.free()
 
 
+## First-appearance hints (phase 5): only the deep one and the boss (the tutorial
+## explains the others), one at a time, none for the mouse.
 func _test_hints() -> void:
 	var kinds := [
 		Pimple.Kind.SQUEEZE,
@@ -326,57 +333,114 @@ func _test_hints() -> void:
 	var before := GameState.uses_mouse
 	GameState.uses_mouse = false
 	var game := await _new_game(QUIET)
+	var shown: Array[String] = []
+	var most := 0
 	for kind: Pimple.Kind in kinds:
 		game.spawn_pimple(kind)
-	var expected := [
-		"Daumen nach innen!",
-		"Wischen!",
-		"Daumen nach außen!",
-		"Erst quetschen, dann ziehen!",
-		"Boss! Erst quetschen, dann ziehen!",
-	]
-	_check_eq(_effect_texts(game), expected, "touch: one hint per new type")
+		var texts := _effect_texts(game)
+		most = maxi(most, texts.size())
+		for text in texts:
+			if not shown.has(text):
+				shown.append(text)
+	var expected := ["Erst quetschen, dann ziehen!", "Boss! Erst quetschen, dann ziehen!"]
+	_check_eq(shown, expected, "touch: hints only for deep one and boss, once each")
+	_check_eq(most, 1, "at most one hint at a time")
 	# The long hints are wrapped to fit the screen.
 	_check_eq(game.text_width(), 704.0, "texts fit 720 px less 8 px on each side")
-	for label: Label in game.get_node("%Effects").get_children():
-		_check(
-			label.size.x <= game.text_width(),
-			"hint '%s' fits the width (%.0f px)" % [label.text, label.size.x]
-		)
-		var lines := label.text.count("\n") + 1
-		_check(lines <= 2, "hint '%s' on at most two lines" % label.text)
 	game.free()
+	for kind: Pimple.Kind in [Pimple.Kind.DEEP, Pimple.Kind.BOSS]:
+		game = await _new_game(QUIET)
+		game.spawn_pimple(kind)
+		for label: Label in game.get_node("%Effects").get_children():
+			_check(
+				label.size.x <= game.text_width(),
+				"hint '%s' fits the width (%.0f px)" % [label.text, label.size.x]
+			)
+			_check(label.text.count("\n") < 2, "hint '%s' on at most two lines" % label.text)
+		game.free()
 
 	GameState.uses_mouse = true
 	game = await _new_game(QUIET)
 	for kind: Pimple.Kind in kinds:
 		game.spawn_pimple(kind)
-	_check_eq(_effect_texts(game), ["Wischen!"], "mouse: only the blackhead hint")
+	_check_eq(_effect_texts(game), [], "mouse: no first-appearance hints")
 	game.free()
 	GameState.uses_mouse = before
 
 
+## Refill (phase 5): one pimple at the start, a new one only when there is room
+## and no sooner than the delay after the last one appeared or left; the cap per
+## level counts blackheads and the boss.
 func _test_spawning() -> void:
-	var game := await _new_game({})
-	var level := game.level
-	game.advance(FRAME)
-	_check_eq(game.spawned, level.pimples_at_start, "pimples at start")
-	var time := FRAME
-	var max_active := 0
-	var spawned_after_first_interval := -1
-	while not game.ended and time < level.time_limit + 5.0:
+	for level in GameState.levels:
+		var cap: int = LEVEL_CAPS[level.id]
+		_check_eq(level.max_pimples_on_screen, cap, "%s: at most %d on screen" % [level.id, cap])
+		_check_eq(level.pimples_at_start, 1, "%s: one pimple at the start" % level.id)
+		var refill: float = LEVEL_REFILL[level.id]
+		_check_eq(
+			level.refill_delay, refill, "%s: refill %.1f s after the last one" % [level.id, refill]
+		)
+		_check(level.refill_delay >= 2.0, "%s: refill at least 2 s" % level.id)
+		_check(not "spawn_interval" in level, "%s: no spawn interval any more" % level.id)
+		# Nobody plays: the screen fills up to the cap, one every 2 s, and stays
+		# there while nothing leaves.
+		var game := await _new_game({}, level)
 		game.advance(FRAME)
-		time += FRAME
-		max_active = maxi(max_active, game.active_pimples().size())
-		if spawned_after_first_interval < 0 and time >= level.spawn_interval + 0.05:
-			spawned_after_first_interval = game.spawned
-	_check_eq(spawned_after_first_interval, level.pimples_at_start + 1, "one more after interval")
-	_check(
-		max_active <= level.max_pimples_on_screen, "never more than 4 on screen (%d)" % max_active
-	)
-	_check_eq(game.spawned, level.pimple_total(), "all pimples spawned")
+		_check_eq(game.spawned, 1, "%s: one at the start" % level.id)
+		var time := FRAME
+		var most := 0
+		var spawn_times: Array[float] = [0.0]
+		while time < 12.0:
+			game.advance(FRAME)
+			time += FRAME
+			if game.spawned > spawn_times.size():
+				spawn_times.append(time)
+			most = maxi(most, game.active_pimples().size())
+		_check_eq(most, cap, "%s: never more than %d on screen" % [level.id, cap])
+		_check_eq(spawn_times.size(), cap, "%s: %d spawned while none left" % [level.id, cap])
+		for i in range(1, spawn_times.size()):
+			var gap := spawn_times[i] - spawn_times[i - 1]
+			_check(
+				absf(gap - level.refill_delay) <= FRAME * 1.5,
+				"%s: spawn %d %.2f s after the one before" % [level.id, i, gap]
+			)
+		game.free()
+	# Refill after one leaves: not before 2 s, then at once.
+	var game := await _new_game({"squeeze_count": 10}, GameState.levels[0])
+	game.advance(FRAME)
+	game.advance(game.level.refill_delay + 0.1)
+	_check_eq(game.active_pimples().size(), 2, "face full after the refill delay")
+	var gone: Pimple = game.active_pimples()[0]
+	game.advance(1.0)
+	if gone.kind == Pimple.Kind.BLACKHEAD:
+		_swipe(game, gone)
+	else:
+		gone.set_stage(Pimple.State.RIPE)
+		_work(game, gone)
+	_check_eq(game.active_pimples().size(), 1, "one left the screen")
+	var before := game.spawned
+	for i in roundi(1.9 / FRAME):
+		game.advance(FRAME)
+	_check_eq(game.spawned, before, "no refill before 2 s")
+	for i in roundi((game.level.refill_delay - 1.9 - FRAME) / FRAME):
+		game.advance(FRAME)
+	_check_eq(game.spawned, before, "no refill just before the delay")
+	for i in 2:
+		game.advance(FRAME)
+	_check_eq(game.spawned, before + 1, "refill when the delay is over")
+	game.free()
+	# An untouched round: what can burst bursts and is replaced; the blackheads and
+	# the boss stay, so time runs out.
+	game = await _new_game({}, GameState.levels[0])
+	var time := 0.0
+	var most := 0
+	while not game.ended and time < 200.0:
+		game.advance(0.05)
+		time += 0.05
+		most = maxi(most, game.active_pimples().size())
+	_check(most <= 2, "untouched: never more than 2 (%d)" % most)
 	_check(game.ended, "untouched level ends")
-	_check_eq(game.end_reason, Game.EndReason.TIME_UP, "untouched level: blackheads and boss stay")
+	_check_eq(game.end_reason, Game.EndReason.TIME_UP, "untouched level: time runs out")
 	game.free()
 
 
@@ -445,17 +509,17 @@ func _test_end_time_up() -> void:
 
 
 func _test_end_fled() -> void:
-	var game := await _new_game({})
-	game.advance(FRAME)
-	var pimple: Pimple = game.active_pimples()[0]
-	pimple.set_stage(Pimple.State.UNRIPE)
-	# Each unripe step gives 10, less the decay while it is held in green.
-	var per_step := _balancing.aua_unripe - _balancing.aua_decay_per_second * HOLD
-	var steps_needed := ceili(_balancing.aua_max / per_step)
+	var game := await _new_game(QUIET)
+	var pimple := game.spawn_pimple(Pimple.Kind.BOSS)
+	pimple.set_stage(Pimple.State.RIPE)
+	pimple.set_thumbs([Pimple.Thumb.LEFT])
+	# The boss is never crushed: each too-hard mistake gives 12 Aua.
+	var steps_needed := ceili(_balancing.aua_max / _balancing.aua_too_hard)
 	_grip(game, pimple)
 	for i in steps_needed:
-		_check(not game.ended, "not fled after %d unripe steps" % i)
-		_game_step(game, pimple)
+		_check(not game.ended, "not fled after %d mistakes" % i)
+		_thumbs_to(game, pimple, 95.0, 0.0)
+		_thumbs_to(game, pimple, 0.0, 0.0)
 	_check(game.ended, "level ends when Aua reaches 100")
 	_check_eq(game.end_reason, Game.EndReason.FLED, "end reason FLED")
 	game.free()
@@ -560,9 +624,7 @@ func _test_level_composition() -> void:
 			absi(level.squeeze_count - level.pull_count) <= 1,
 			"%s: squeeze and pull about equal" % level.id
 		)
-		_check_eq(level.pimples_at_start, 3, "%s: 3 at the start" % level.id)
-		_check_eq(level.max_pimples_on_screen, 4, "%s: at most 4 on screen" % level.id)
-		_check(level.time_limit <= 90.0, "%s: time limit at most 90 s" % level.id)
+		_check_eq(level.time_limit, 120.0, "%s: time limit 120 s" % level.id)
 		for image in [level.image_neutral, level.image_twitch, level.image_cry]:
 			_check(image != null, "%s: image set" % level.id)
 			if image:

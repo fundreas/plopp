@@ -19,8 +19,8 @@ twitch_duration = 0.6
 squeeze_count = 5
 pull_count = 5
 steps_per_pimple = 3
-blackhead_count = 3
-deep_count = 2
+blackhead_count = 2
+deep_count = 1
 boss_count = 1
 ripen_time_factor = 1.0
 spawn_zones = Dictionary[String, Rect2]({
@@ -30,8 +30,8 @@ spawn_zones = Dictionary[String, Rect2]({
 "Unterer Rücken": Rect2(0.22, 0.7, 0.56, 0.21)
 })
 min_pimple_distance = 0.19
-pimples_at_start = 3
-spawn_interval = 5.0
-max_pimples_on_screen = 4
-time_limit = 90.0
-star_thresholds = PackedInt32Array(1700, 3400, 5100)
+pimples_at_start = 1
+max_pimples_on_screen = 3
+refill_delay = 3.0
+time_limit = 120.0
+star_thresholds = PackedInt32Array(1500, 2950, 4450)

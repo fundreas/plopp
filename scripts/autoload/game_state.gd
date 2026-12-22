@@ -6,6 +6,7 @@ const MENU_SCENE := "res://scenes/main_menu.tscn"
 const LEVEL_SELECT_SCENE := "res://scenes/level_select.tscn"
 const GAME_SCENE := "res://scenes/game.tscn"
 const RESULT_SCENE := "res://scenes/result.tscn"
+const TUTORIAL_SCENE := "res://scenes/tutorial.tscn"
 # Loaded at runtime, not preloaded: a preload here would load the character images
 # while the editor is still importing them on a fresh checkout.
 const BALANCING_PATH := "res://data/balancing.tres"
@@ -70,6 +71,24 @@ func go_to_menu() -> void:
 
 func go_to_level_select() -> void:
 	get_tree().change_scene_to_file(LEVEL_SELECT_SCENE)
+
+
+## "Spielen": the tutorial the first time, afterwards the level select.
+func start_playing() -> void:
+	if SaveManager.tutorial_seen():
+		go_to_level_select()
+	else:
+		show_tutorial()
+
+
+func show_tutorial() -> void:
+	get_tree().change_scene_to_file(TUTORIAL_SCENE)
+
+
+## The tutorial was finished or skipped: remember it and go to the level select.
+func finish_tutorial() -> void:
+	SaveManager.set_tutorial_seen()
+	go_to_level_select()
 
 
 func show_result() -> void:

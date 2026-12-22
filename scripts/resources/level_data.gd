@@ -40,14 +40,17 @@ extends Resource
 ## Minimum distance between pimples, as a fraction of the image width. The boss
 ## keeps more distance, as its touch area is bigger.
 @export var min_pimple_distance: float = 0.19
-@export var pimples_at_start: int = 3
-## Seconds between two spawns after the start.
-@export var spawn_interval: float = 6.0
-@export var max_pimples_on_screen: int = 4
+## Pimples on the screen when the round starts.
+@export var pimples_at_start: int = 1
+## Most pimples on the screen at once (blackheads and the boss count). A new one
+## comes only when there is room, and no sooner than refill_delay seconds after
+## the last one appeared or went away.
+@export var max_pimples_on_screen: int = 2
+@export var refill_delay: float = 2.0
 
 @export_group("Rules")
 ## Seconds until the level ends.
-@export var time_limit: float = 90.0
+@export var time_limit: float = 120.0
 ## Points needed for 1, 2 and 3 stars.
 @export var star_thresholds: PackedInt32Array = PackedInt32Array([800, 1500, 2200])
 

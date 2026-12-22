@@ -11,8 +11,10 @@ to Web, hosted statically.
 - Phase 1 (MVP) must be complete and playable before anything from a later phase is started.
 - Built: Phase 1 (report `reports/phase1.md`), Phase 2 (`reports/phase2.md`), Phase 3 "Quetschen
   und Ziehen" (`reports/phase3.md`), Phase 4 "Daumenarbeit" (`reports/phase4.md`; replaced the
-  pressure mechanic of 3.2 and phase 3 completely). Phases 3 and 4 were added to PLAN.md after
-  phone tests. Phase 5 (Politur) only on explicit request.
+  pressure mechanic of 3.2 and phase 3 completely), Phase 5 "Ruhiger, klarer, hübscher"
+  (`reports/phase5.md`: refill pacing, unripe not grippable, fixed bar under the HUD, new look,
+  tutorial). Phases 3 to 5 were added to PLAN.md after phone tests. Phase 6 (Politur) only on
+  explicit request.
 
 ## Engine
 
@@ -33,7 +35,7 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
   (incl. `SCRIPT`/`USER` variants) or reporting a missing resource is a failure.
 - Takes a few seconds. Extend this script when a step adds a check.
 - `tests/run_tests.gd` (launcher) → `tests/test_suite.gd` (runner) → suites `test_pimples.gd`,
-  `test_game.gd`, `test_thumbs.gd`, `test_flow.gd`, all extending `test_base.gd` (shared helpers, `_check`). Add
+  `test_game.gd`, `test_thumbs.gd`, `test_flow.gd`, `test_tutorial.gd`, all extending `test_base.gd` (shared helpers, `_check`). Add
   checks to the suite that fits; a new suite goes into `SUITES` in `test_suite.gd`. gdlint caps
   files at 1000 lines and classes at 20 public methods (`Pimple` and `Game` are near it: prefer
   private helpers or read-only properties). The launcher loads the runner after the first frame on purpose: a `--script`
@@ -65,8 +67,10 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
 ## Architecture
 
 - `GameState` (autoload): levels (`data/levels/levels.tres`, a `LevelList`), current level,
-  balancing, last result, unlocking, scene changes. `SaveManager` (autoload): best score/stars per
-  level id in `user://save.json` (`{"version": 1, "levels": {...}}`); broken files mean a fresh
+  balancing, last result, unlocking, scene changes ("Spielen" = `start_playing()`: the tutorial
+  until it was seen, then the level select). `SaveManager` (autoload): best score/stars per
+  level id and `tutorial_seen` in `user://save.json` (`{"version": 1, "levels": {...},
+  "tutorial_seen": true}`; files without the key load with it false); broken files mean a fresh
   start. `SoundManager` (autoload): `play(name)`, silent when `assets/sounds/<name>.(ogg|wav|mp3)`
   is missing.
 - All tuning values: `data/balancing.tres` (`Balancing`), including blackhead, deep one and boss.
@@ -94,8 +98,20 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
   `set_travel(left, right, angle)`; the dwell time runs in `Pimple.advance`. Lifting the thumbs
   is `release()`/`cancel_press()` and keeps steps and mistakes.
 - `ThumbBar` (`%ThumbBar` in `game.tscn`) only draws: `Game._update_bar()` hands it the gripped
-  pimple, the travel and the thumb positions every frame. It sits above the pimple and the thumbs,
-  moves only up during a grip, and is clamped to the screen.
+  pimple and the travel (`show_grip`) or nothing (`show_idle`) every frame; `Game.advance` moves
+  its animations (`advance`), steps and mistakes flash it (`flash`). It has a fixed place
+  (`ThumbBar.TOP`, under the HUD panel) and is always visible. The figure sits low enough that
+  no spawn zone (plus a touch radius) lies under HUD and bar at 720 × 1280 or taller
+  (`test_thumbs.gd` checks it). Floating texts start at the pimple and never rise into that area.
+- `Style` (`scripts/style.gd`): shared colours, rounded panel style boxes, outlined text and the
+  thumb symbol; bar, HUD, hints, pimples and tutorial use it. No image files for any of it.
+- Pacing: a round starts with `LevelData.pimples_at_start` (1); a new pimple comes when fewer
+  than `max_pimples_on_screen` are active and `refill_delay` has passed since the last one
+  appeared or left. Unripe pimples cannot be gripped (`Pimple.ripe`; "Noch nicht reif!", no
+  penalty).
+- Tutorial (`scenes/tutorial.tscn`, `Tutorial`): instantiates the real `game.tscn` with
+  `Game.practice = true` (no clock, score, Aua, end, spawning or HUD) and places frozen pimples
+  (`Pimple.frozen`) itself; `Tutorial.advance(delta)` drives game and steps like `Game.advance`.
 - Pimple types are one class (`Pimple.kind`: `SQUEEZE`, `PULL`, `BLACKHEAD`, `DEEP`, `BOSS`), not
   subclasses. Signals: `popped(clean)`, `failed(reason)`, `burst`, `crushed`, `step_done(done)`.
   `BURST` and `CRUSHED` leave a sore spot (`is_sore()`, 15 s). `GameState.uses_mouse` (last
@@ -108,6 +124,8 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
 ## Reports
 
 Write each step's report to `reports/<step>.md`, with the `## Progress` block at the top.
+`tools/serve_phone.sh` exports, patches only `build/web/index.html` for plain http on the LAN and
+serves it on port 8000 (phone tests).
 Screenshots go to `reports/` too. Bot simulations for balancing are scratch scripts, not in the
 repo (see the phase reports for the bots' rules). `reports/`, `tools/` and `build/` contain a
 `.gdignore`, so Godot neither imports nor exports them (`build/.gdignore` is tracked, the rest of

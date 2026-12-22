@@ -27,10 +27,10 @@ enum State { UNRIPE, RIPE, OVERRIPE, PRESSING, POPPED, BURST, CRUSHED }
 enum Thumb { LEFT, RIGHT, BOTH }
 ## While pressing: a step is due, or both thumbs have to go back to rest first.
 enum Phase { STEP, RETURN }
-## UNRIPE: a step finished on an unripe pimple. NO_SWIPE: a blackhead was released
-## without a swipe or swiped too slowly. TOO_HARD: a marker went into the red zone.
-## WRONG_THUMB: the thumb that should hold still moved.
-enum FailReason { UNRIPE, NO_SWIPE, TOO_HARD, WRONG_THUMB }
+## NO_SWIPE: a blackhead was released without a swipe or swiped too slowly.
+## TOO_HARD: a marker went into the red zone. WRONG_THUMB: the thumb that should
+## hold still moved.
+enum FailReason { NO_SWIPE, TOO_HARD, WRONG_THUMB }
 
 ## Touch radius around the center in pixels (thumb-sized, above 96 px across).
 const TOUCH_RADIUS := 64.0
@@ -59,6 +59,14 @@ const KNACK_TIME := 0.25
 const FLASH_TIME := 0.45
 ## Seconds of the splash ring of a clean pop.
 const SPLASH_TIME := 0.4
+## Seconds of the short pop-up when it turns ripe.
+const RIPE_POP_TIME := 0.35
+## Gap between the body and the ring around a gripped pimple (px).
+const GRIP_RING_GAP := 14.0
+## Target circles for the thumbs: radius, and the extra room beyond the squeeze
+## distance (px, split on both sides).
+const TARGET_RADIUS := 40.0
+const TARGET_EXTRA := 40.0
 ## Seconds a sore spot needs to fade out at the end of its time.
 const SORE_FADE := 3.0
 ## Gesture arrows: gap to the pimple, length, head size and line width (px).
@@ -67,17 +75,17 @@ const ARROW_LENGTH := 36.0
 const ARROW_HEAD := 18.0
 const ARROW_WIDTH := 9.0
 
-const OUTLINE := Color("4a2c1d")
-const UNRIPE_COLOR := Color("d9534f")
-const RIPE_COLOR := Color("e47b7b")
+const OUTLINE := Style.OUTLINE
+const UNRIPE_COLOR := Color("e8a493")
+const RIPE_COLOR := Color("e2535c")
 const RIPE_HEAD := Color("fffbe6")
-const OVERRIPE_COLOR := Color("c9a227")
+const OVERRIPE_COLOR := Color("d9b43a")
 const OVERRIPE_HEAD := Color("e8d16a")
-const PULL_UNRIPE_COLOR := Color("c25a8a")
-const PULL_COLOR := Color("b77fc9")
-const PULL_CORE := Color("6d3a7d")
+const PULL_UNRIPE_COLOR := Color("d7a6c4")
+const PULL_COLOR := Color("a65ccb")
+const PULL_CORE := Color("4e1f60")
 const PULL_OVERRIPE_COLOR := Color("b9a24a")
-const DEEP_UNRIPE_COLOR := Color("9e2f3c")
+const DEEP_UNRIPE_COLOR := Color("c98a8a")
 const DEEP_COLOR := Color("a8445c")
 const DEEP_LOOSE_COLOR := Color("d77a8c")
 const DEEP_OVERRIPE_COLOR := Color("9c7a17")
@@ -90,8 +98,10 @@ const PIP_DONE := Color("3fbf5a")
 const SPOT_COLOR := Color(0.85, 0.2, 0.2, 0.75)
 const SORE_COLOR := Color("e3303c")
 const SORE_CORE := Color("8f1420")
-const ARROW_SQUEEZE := Color("ffb627")
-const ARROW_PULL := Color("4cc9f0")
+const ARROW_SQUEEZE := Style.SQUEEZE
+const ARROW_PULL := Style.PULL
+const COUNTDOWN := Color("e0861b")
+const SHADOW := Color(0.2, 0.08, 0.02, 0.18)
 
 static var _particle_texture: Texture2D
 
@@ -115,6 +125,30 @@ var travel_left: float = 0.0
 var travel_right: float = 0.0
 ## Angle of the line from the left to the right thumb, for the deformation.
 var thumb_angle: float = 0.0
+## Stops its clock (ripening, and the time a mark or sore spot stays); the
+## tutorial uses it so nothing bursts or heals while it explains.
+var frozen: bool = false
+## Seconds the two target circles for the thumbs still show (thumbs too close for
+## a squeeze, or only one thumb on it).
+var targets_left: float = 0.0
+## True from ripe on (also while held): only then can thumbs grip it.
+var ripe: bool:
+	get:
+		var shown := stage if state == State.PRESSING else state
+		return shown == State.RIPE or shown == State.OVERRIPE
+## Distance (px) from the pimple to each target circle: half the squeeze distance
+## and a little more.
+var target_offset: float:
+	get:
+		return (balancing.squeeze_min_finger_distance + TARGET_EXTRA) / 2.0
+## True while thumbs hold it: it shows the bright ring that ties it to the bar.
+var shows_grip_ring: bool:
+	get:
+		return state == State.PRESSING and kind != Kind.BLACKHEAD
+## How far the dwell in green is, 0 to 1 (the bar fills its green zone with it).
+var dwell_fraction: float:
+	get:
+		return clampf(_dwell / maxf(balancing.step_dwell_time, 0.001), 0.0, 1.0)
 ## The green zone of this pimple (px of travel): from green_min (inclusive) to
 ## green_max (exclusive, red from there). The boss has its own.
 var green_min: float:
@@ -126,6 +160,7 @@ var green_max: float:
 
 var _ripen_factor: float = 1.0
 var _stage_time_left: float = 0.0
+var _unripe_time: float = 0.0
 var _ripe_time: float = 0.0
 var _anim_time: float = 0.0
 var _mark_time: float = 0.0
@@ -133,6 +168,7 @@ var _mark_time: float = 0.0
 var _dwell: float = 0.0
 var _knack_time: float = INF
 var _flash_time: float = INF
+var _ripe_pop_time: float = INF
 ## Blackhead swipe: where the finger went down, how far it moved since, and the
 ## clock that starts once it moves.
 var _touch_start: Vector2 = Vector2.ZERO
@@ -153,9 +189,10 @@ func setup(
 	balancing = p_balancing
 	kind = p_kind
 	_ripen_factor = ripen_factor
-	_stage_time_left = (
+	_unripe_time = (
 		rng.randf_range(balancing.unripe_time_min, balancing.unripe_time_max) * ripen_factor
 	)
+	_stage_time_left = _unripe_time
 	_ripe_time = rng.randf_range(balancing.ripe_time_min, balancing.ripe_time_max) * ripen_factor
 	_anim_time = rng.randf() * 10.0
 	_roll_steps(rng, step_count)
@@ -251,6 +288,8 @@ func set_stage(new_stage: State) -> void:
 	state = new_stage
 	stage = new_stage
 	match new_stage:
+		State.UNRIPE:
+			_stage_time_left = _unripe_time
 		State.RIPE:
 			_stage_time_left = _ripe_time
 		State.OVERRIPE:
@@ -262,6 +301,11 @@ func advance(delta: float) -> void:
 	_anim_time += delta
 	_knack_time += delta
 	_flash_time += delta
+	_ripe_pop_time += delta
+	targets_left = maxf(targets_left - delta, 0.0)
+	queue_redraw()
+	if frozen and state != State.PRESSING:
+		return
 	match state:
 		State.PRESSING:
 			if kind == Kind.BLACKHEAD:
@@ -282,7 +326,6 @@ func advance(delta: float) -> void:
 			_mark_time += delta
 			if _mark_time >= _mark_lifetime():
 				queue_free()
-	queue_redraw()
 
 
 ## Seconds the mark of a popped, burst or crushed pimple stays, fading included.
@@ -294,9 +337,9 @@ func _mark_lifetime() -> float:
 
 ## Starts pressing (thumbs gripped it, or a finger is on a blackhead at `touch_pos`,
 ## canvas coordinates). Both thumbs start at rest; steps done stay. Ripening
-## pauses until release. Returns false if not pressable.
+## pauses until release. Returns false if not pressable or not ripe yet.
 func begin_press(touch_pos: Vector2 = Vector2.ZERO) -> bool:
-	if not is_pressable():
+	if not is_pressable() or not ripe:
 		return false
 	stage = state
 	state = State.PRESSING
@@ -345,10 +388,6 @@ func _active_in_green() -> bool:
 func _complete_step() -> void:
 	_dwell = 0.0
 	phase = Phase.RETURN
-	if stage == State.UNRIPE:
-		_flash_time = 0.0
-		failed.emit(FailReason.UNRIPE)
-		return
 	steps_done += 1
 	_knack_time = 0.0
 	if steps_done >= steps_total():
@@ -451,6 +490,7 @@ func _next_stage() -> void:
 		State.UNRIPE:
 			state = State.RIPE
 			_stage_time_left = _ripe_time
+			_ripe_pop_time = 0.0
 		State.RIPE:
 			state = State.OVERRIPE
 			_stage_time_left = balancing.overripe_time * _ripen_factor
@@ -531,15 +571,15 @@ func inflammation() -> float:
 
 ## True while the last step is due: the pimple shivers.
 func is_trembling() -> bool:
-	return steps_done > 0 and _is_last_step() and state != State.UNRIPE and stage != State.UNRIPE
+	return steps_done > 0 and _is_last_step()
 
 
 ## Resting radius of the body before progress (by type and stage).
 func _base_radius(shown: State) -> float:
 	if kind == Kind.BOSS:
 		return BOSS_RADIUS
-	var radius: float = {State.UNRIPE: 13.0, State.RIPE: 20.0, State.OVERRIPE: 27.0}.get(
-		shown, 20.0
+	var radius: float = {State.UNRIPE: 14.0, State.RIPE: 22.0, State.OVERRIPE: 26.0}.get(
+		shown, 22.0
 	)
 	return radius * (DEEP_SCALE if kind == Kind.DEEP else 1.0)
 
@@ -587,13 +627,24 @@ func _draw_thumb_pimple(shown: State) -> void:
 	var punch := 0.0
 	if _knack_time < KNACK_TIME:
 		punch = 0.18 * (1.0 - _knack_time / KNACK_TIME)
+	if _ripe_pop_time < RIPE_POP_TIME:
+		# The short pop-up when it turns ripe.
+		punch += 0.45 * sin(PI * _ripe_pop_time / RIPE_POP_TIME)
 	var pulse := 1.0
 	if shown == State.RIPE or kind == Kind.BOSS:
 		pulse = 1.0 + 0.06 * sin(_anim_time * 6.0)
 	var radius := rest * (1.0 + SWELL * progress()) * (pulse + punch)
 	var body := _deform(radius).translated(_jiggle())
 	if shown == State.OVERRIPE:
-		body = body.translated(Vector2(sin(_anim_time * 28.0) * 3.0, 0))
+		body = body.translated(Vector2(sin(_anim_time * 28.0) * 3.0, cos(_anim_time * 23.0)))
+	elif shown == State.UNRIPE:
+		# Flat: barely raised from the skin.
+		body = body * Transform2D.IDENTITY.scaled(Vector2(1.25, 0.7))
+	_draw_targets()
+	if shows_grip_ring:
+		_draw_grip_ring(radius)
+	draw_set_transform_matrix(_shape(body.translated(Vector2(0, radius * 0.3))))
+	draw_circle(Vector2.ZERO, radius + 4.0, SHADOW)
 	draw_set_transform_matrix(body)
 	_draw_halo(radius, body)
 	match kind:
@@ -605,12 +656,47 @@ func _draw_thumb_pimple(shown: State) -> void:
 			_draw_round_body(shown, radius)
 	_draw_flash(radius, body)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
-	if state != State.PRESSING:
+	if shown == State.OVERRIPE and _ripens():
+		_draw_countdown(radius)
+	if state != State.PRESSING and shown != State.UNRIPE:
 		var reach := radius * (PULL_FLAT if kind == Kind.PULL else 1.0)
 		_draw_pips(reach + 6.0)
 		# Arrows next to the swollen size, without the pulse.
 		var swollen := rest * (1.0 + SWELL * progress())
 		_draw_arrows(swollen * (PULL_WIDE if kind == Kind.PULL else 1.0))
+
+
+## A bright ring around the gripped pimple, so it is clear which one the bar shows.
+func _draw_grip_ring(radius: float) -> void:
+	var reach := radius * (PULL_WIDE if kind == Kind.PULL else 1.0) + GRIP_RING_GAP
+	var pulse := 0.5 + 0.5 * sin(_anim_time * 8.0)
+	draw_circle(
+		Vector2.ZERO, reach + 6.0, Color(Style.GLOW, 0.25 + 0.15 * pulse), false, 14.0, true
+	)
+	draw_circle(Vector2.ZERO, reach, Color.WHITE, false, 6.0, true)
+
+
+## The ring around an overripe pimple runs out as it is about to burst.
+func _draw_countdown(radius: float) -> void:
+	var total := maxf(balancing.overripe_time * _ripen_factor, 0.001)
+	var left := clampf(_stage_time_left / total, 0.0, 1.0)
+	var reach := radius * (PULL_WIDE if kind == Kind.PULL else 1.0) + 12.0
+	draw_circle(Vector2.ZERO, reach, Color(OUTLINE, 0.25), false, 7.0, true)
+	if left > 0.0:
+		draw_arc(Vector2.ZERO, reach, -PI / 2.0, -PI / 2.0 + TAU * left, 48, COUNTDOWN, 7.0, true)
+
+
+## Two pale circles left and right of it: where the thumbs belong for a squeeze.
+func _draw_targets() -> void:
+	if targets_left <= 0.0:
+		return
+	var alpha := clampf(targets_left / 0.3, 0.0, 1.0)
+	var pulse := 0.5 + 0.5 * sin(_anim_time * 6.0)
+	var x := target_offset
+	for side: float in [-1.0, 1.0]:
+		var center := Vector2(side * x, 0)
+		draw_circle(center, TARGET_RADIUS, Color(1, 1, 1, (0.3 + 0.15 * pulse) * alpha))
+		draw_circle(center, TARGET_RADIUS, Color(1, 1, 1, 0.9 * alpha), false, 5.0, true)
 
 
 ## The body's own shape on top of `body`: a wide flat oval for the pull pimple.
@@ -642,7 +728,8 @@ func _draw_round_body(shown: State, radius: float) -> void:
 	var bulge := 1.0 + HEAD_BULGE * progress()
 	match shown:
 		State.UNRIPE:
-			_draw_bump(radius, _inflamed(DEEP_UNRIPE_COLOR if deep else UNRIPE_COLOR), 0.0)
+			var pale := _inflamed(DEEP_UNRIPE_COLOR if deep else UNRIPE_COLOR)
+			_draw_bump(radius, pale, 0.0, RIPE_HEAD, Color(OUTLINE, 0.55))
 		State.RIPE:
 			var color := RIPE_COLOR
 			var head := 0.5
@@ -666,7 +753,8 @@ func _draw_pull_body(shown: State, radius: float, body: Transform2D) -> void:
 			color = PULL_UNRIPE_COLOR
 		State.OVERRIPE:
 			color = PULL_OVERRIPE_COLOR
-	draw_circle(Vector2.ZERO, radius + 3.0 / PULL_FLAT, OUTLINE)
+	var outline := Color(OUTLINE, 0.45) if shown == State.UNRIPE else OUTLINE
+	draw_circle(Vector2.ZERO, radius + 3.0 / PULL_FLAT, outline)
 	draw_circle(Vector2.ZERO, radius, _inflamed(color))
 	draw_set_transform_matrix(body)
 	if shown != State.UNRIPE:
@@ -742,8 +830,14 @@ func _draw_arrow(from: Vector2, to: Vector2, color: Color) -> void:
 	draw_colored_polygon(head.slice(0, 3), color)
 
 
-func _draw_bump(radius: float, color: Color, head_radius: float, head: Color = RIPE_HEAD) -> void:
-	draw_circle(Vector2.ZERO, radius + 3.0, OUTLINE)
+func _draw_bump(
+	radius: float,
+	color: Color,
+	head_radius: float,
+	head: Color = RIPE_HEAD,
+	outline: Color = OUTLINE
+) -> void:
+	draw_circle(Vector2.ZERO, radius + 3.0, outline)
 	draw_circle(Vector2.ZERO, radius, color)
 	if head_radius > 0.0:
 		var lift := radius * (0.15 + 0.15 * progress())

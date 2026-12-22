@@ -8,18 +8,16 @@ enum Motion { SQUEEZE, PULL }
 
 @export_group("Ripening")
 ## Seconds a pimple stays unripe, picked per pimple between min and max.
-@export var unripe_time_min: float = 3.0
-@export var unripe_time_max: float = 5.0
+@export var unripe_time_min: float = 2.0
+@export var unripe_time_max: float = 3.0
 ## Seconds a pimple stays ripe, picked per pimple between min and max.
-@export var ripe_time_min: float = 5.0
-@export var ripe_time_max: float = 7.0
+@export var ripe_time_min: float = 12.0
+@export var ripe_time_max: float = 16.0
 ## Seconds an overripe pimple lasts before it bursts by itself.
-@export var overripe_time: float = 3.0
+@export var overripe_time: float = 5.0
 
 @export_group("Aua")
 @export var aua_max: float = 100.0
-## A step finished on an unripe pimple.
-@export var aua_unripe: float = 10.0
 @export var aua_burst: float = 8.0
 @export var aua_decay_per_second: float = 2.0
 ## Aua level from which the face twitches.
@@ -50,23 +48,23 @@ enum Motion { SQUEEZE, PULL }
 ## ...and the fingers are at least this far apart (px).
 @export var grip_min_finger_distance: float = 100.0
 ## A squeeze step needs room: the thumbs have to land at least this far apart (px).
-@export var squeeze_min_finger_distance: float = 280.0
+@export var squeeze_min_finger_distance: float = 240.0
 ## Seconds a single finger rests on a pimple before the hint "Zwei Daumen!".
 @export var lone_finger_hint_time: float = 0.5
 
 @export_group("Thumb steps")
 ## Thumb travel (px, along the line from where it went down to the pimple) below
 ## which a thumb is back in its rest range.
-@export var rest_travel: float = 15.0
+@export var rest_travel: float = 20.0
 ## The green zone of the active thumb: from green_min (inclusive) to green_max
 ## (exclusive). From green_max on it is red: pressed too hard.
-@export var green_min: float = 45.0
-@export var green_max: float = 85.0
+@export var green_min: float = 35.0
+@export var green_max: float = 90.0
 ## The boss's narrower green zone.
-@export var boss_green_min: float = 55.0
-@export var boss_green_max: float = 80.0
+@export var boss_green_min: float = 45.0
+@export var boss_green_max: float = 85.0
 ## The thumb that has to hold still makes a mistake from this travel on (either way).
-@export var still_travel: float = 30.0
+@export var still_travel: float = 45.0
 ## Seconds the active marker(s) must stay in green for the step to count.
 @export var step_dwell_time: float = 0.12
 ## Steps of the deep one and the boss, in order. The last step is always both thumbs.
@@ -75,9 +73,6 @@ enum Motion { SQUEEZE, PULL }
 @export var boss_motions: Array[Motion] = [
 	Motion.SQUEEZE, Motion.SQUEEZE, Motion.SQUEEZE, Motion.PULL, Motion.PULL, Motion.PULL
 ]
-## The bar spells the step out ("Links!", "Rechts!", "Beide!") for this many
-## pimples per round (counted when first gripped).
-@export var cue_pimples: int = 3
 
 @export_group("Mistakes")
 ## Marker in the red zone.

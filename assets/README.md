@@ -59,9 +59,15 @@ Wer das Overlay dauerhaft sehen will: in `data/balancing.tres` `debug_overlay = 
 
 ## Pickel (`pimples/`) und UI (`ui/`)
 
-Pickel (Quetsch- und Zieh-Pickel, Mitesser, tiefer Brocken und Boss), Pfeile, Daumen-Leiste,
-Flecken, wunde Stellen und Partikel werden per Code gezeichnet, `pimples/` ist deshalb leer.
-`ui/theme.tres` ist das Theme für Schriftgröße, Textfarbe und Buttons.
+Pickel (Quetsch- und Zieh-Pickel, Mitesser, tiefer Brocken und Boss, alle drei Reifestufen),
+Pfeile, Ring um den gegriffenen Pickel, Zielkreise, Daumen-Leiste mit Daumen-Symbolen, Schloss
+und Pflastern, Geister-Daumen im Tutorial, Flecken, wunde Stellen und Partikel werden per Code
+gezeichnet, `pimples/` ist deshalb leer. Gemeinsame Farben und Formen stehen in
+`scripts/style.gd`. `ui/theme.tres` ist das Theme für Schriftgröße, Textfarbe und Buttons.
+
+Spawn-Zonen dürfen nicht unter der Anzeige und der Leiste oben liegen: Bei der Figur von
+696 × 928 Pixeln, die ab y = 296 steht, heißt das für die Oberkante einer Zone mindestens etwa
+0,15 der Bildhöhe (`tools/checks.sh` prüft es, Test „zones below HUD and bar“).
 
 ## Neues Level
 
@@ -82,7 +88,7 @@ Der `SoundManager` spielt diese Namen ab:
 | Name | Wann |
 |---|---|
 | `pop` | ein Pickel ploppt oder platzt, ein Mitesser ist raus |
-| `ouch_small` | falscher Daumen, Schritt auf einem unreifen Pickel, Mitesser nicht gewischt, Pickel selbst geplatzt (nicht bei nur aufgelegten oder abgehobenen Daumen: das kostet nichts) |
+| `ouch_small` | falscher Daumen, Mitesser nicht gewischt, Pickel selbst geplatzt (nicht bei nur aufgelegten oder abgehobenen Daumen: das kostet nichts) |
 | `ouch_big` | zu fest (Marke im roten Feld), Pickel zerquetscht |
 | `scream` | ein Finger auf einer wunden Stelle: die Figur schreit „AUAAA!“ (eine längere, laute Aufnahme passt hier) |
 | `fail` | Level ohne Stern beendet oder Figur geflüchtet |

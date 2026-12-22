@@ -183,6 +183,8 @@ Alle neuen Zahlen liegen wie bisher in `data/balancing.tres`. Sie sind Startwert
 
 ### Phase 4 – Daumenarbeit
 
+> Gebaut und getestet. Phase 5 ändert Tempo, Platz und Aussehen der Leiste, die Regel für unreife Pickel und einige Startwerte.
+
 Rückmeldung nach dem Test von Phase 3: Zwei Finger sind richtig, aber "im richtigen Moment loslassen" bleibt langweilig, und die freie Wahl zwischen Quetschen und Ziehen ist unklar. Die Schwierigkeit soll darin liegen, **den linken und den rechten Daumen richtig zu bewegen**. Diese Phase ersetzt die Druck-Mechanik aus Abschnitt 3.2 und Phase 3 vollständig: Es gibt keinen Druckring, keine Druckzonen und kein Halten mehr, auch nicht mit der Maus.
 
 **Die Idee in einem Satz:** Beide Daumen neben den Pickel legen, dann sagt eine Leiste Schritt für Schritt an, welcher Daumen drücken (oder ziehen) soll: links, rechts oder beide. Mit jedem richtigen Schritt schwillt der Pickel an, beim letzten ploppt er.
@@ -268,7 +270,71 @@ Mit der Maus lassen sich Menüs bedienen und Mitesser wegwischen. Pickel brauche
 
 - Setzt ein Daumen beim Greifen auf einem benachbarten Mitesser auf, darf das kein Wischen auslösen: Kommt der zweite Finger dazu und entsteht ein Griff, gilt der Griff, ohne Strafe.
 
-### Phase 5 – Politur
+### Phase 5 – Ruhiger, klarer, hübscher
+
+Rückmeldung vom Handy-Test der Phase 4: Die Grundidee macht Spaß, aber das Spiel ist viel zu schwer und zu stressig. Es kommen zu viele Pickel auf einmal, die Leiste springt mit dem Pickel herum, sie sieht nach Baustelle aus, und niemand erklärt, wie das Spiel geht und wann ein Pickel reif ist. Diese Phase ändert die Regeln der Daumenarbeit nicht, sondern Tempo, Platz der Leiste, Aussehen und Erklärung.
+
+**Ziel:** Man arbeitet in Ruhe an einem Pickel nach dem anderen. Schwer ist die Daumenarbeit, nicht die Menge.
+
+**Weniger auf einmal**
+
+- Auf dem Gesicht sind höchstens 2 Pickel gleichzeitig da, auf Rücken und Brust höchstens 3. Mitesser und Boss zählen mit.
+- Nachschub statt Takt: Ein neuer Pickel erscheint erst, wenn Platz ist, und dann frühestens 2 s nach dem letzten Verschwinden. Die Runde beginnt mit einem einzigen Pickel.
+- Pickel lassen sich mehr Zeit: unreif 2 bis 3 s (kein langes Warten), reif 12 bis 16 s, überreif 5 s. Die Brust bleibt schneller als die anderen (Faktor wie bisher).
+- Weniger Pickel pro Runde, Startwerte: Gesicht 4 Quetsch, 4 Zieh, 2 Mitesser, Boss. Rücken 5, 5, 2, 1 Tiefer, Boss. Brust 5, 5, 3, 2 Tiefe, Boss.
+- Eine Runde dauert für jemanden, der ohne Eile spielt, 60 bis 90 s. Das Zeitlimit steigt auf 120 s, damit es nur noch Trödeln beendet.
+- Sterne-Schwellen wieder bei etwa 25, 50 und 75 % des Maximums.
+
+**Unreif heißt: geht noch nicht**
+
+- Ein unreifer Pickel lässt sich nicht greifen. Wer es versucht, sieht "Noch nicht reif!" und sonst nichts: kein Aua, kein Combo-Verlust. Die Strafe aus Phase 4 entfällt.
+- Reife muss man auf einen Blick sehen, ohne Text:
+  - unreif: klein, blass, flach, ohne Pfeile und ohne Schritt-Punkte
+  - reif: deutlich größer, kräftige Farbe, weißer Kopf (Quetsch) bzw. dunkler Kern (Zieh), die Pfeile erscheinen, einmal kurzes Aufploppen beim Reifwerden
+  - überreif: gelblich, zittert, ein Ring läuft ab und zeigt, wie lange er noch hält
+- Der gegriffene Pickel bekommt einen hellen Ring, damit klar ist, zu welchem Pickel die Leiste gehört.
+
+**Die Leiste steht oben**
+
+- Die Daumen-Leiste hat einen festen Platz oben auf dem Bildschirm, direkt unter Aua-Meter, Punkten und Zeit. Sie wandert nicht mehr und ist immer zu sehen.
+- Ohne Griff zeigt sie gedämpft, was zu tun ist ("Zwei Daumen an einen reifen Pickel"). Mit Griff zeigt sie den Schritt wie bisher.
+- Die Figur rückt so weit nach unten bzw. wird so skaliert, dass keine Spawn-Zone unter Anzeige und Leiste liegt. Das gilt auch auf kurzen Bildschirmen (Basisgröße 720 × 1280).
+- Texte zum gegriffenen Pickel ("Knack!", "Zu fest!") erscheinen am Pickel, nicht an der Leiste. Der Anzeigebereich oben bleibt frei von schwebenden Texten.
+
+**Die Leiste wird hübsch und lesbar**
+
+- Abgerundete Tafel im Stil der Knöpfe, keine harten Rechtecke und keine Schraffur.
+- An den Enden je ein Daumen-Symbol mit "L" und "R". Der Daumen, der dran ist, leuchtet und wippt; der andere ist ausgegraut mit einem kleinen Schloss oder "still".
+- Ein großer, bewegter Pfeil zeigt die Richtung (nach innen oder außen). Die grüne Zone pulsiert leicht, solange der Daumen noch nicht drin ist, und füllt sich, während er darin verweilt.
+- Marker gleiten weich; bei "Knack!" blitzt die Leiste kurz grün, bei einem Fehler rot und wackelt.
+- Die Wörter "Links!", "Rechts!", "Beide!", "Zurück!" stehen groß in der Mitte der Leiste, immer, nicht nur bei den ersten Pickeln.
+- Schritte als Reihe von Punkten, Fehler als bis zu drei kleine Pflaster oder Kreuze, beides in der Leiste und nicht darunter.
+- Pickel, Hinweise und Anzeige bekommen denselben Stil (runde Formen, weiche Schatten, dieselben Farben). Nichts davon braucht neue Bilddateien.
+
+**Etwas nachsichtiger**
+
+Startwerte, nach dem nächsten Test anpassen: Ruhe unter 20 px, grün 35 bis 90 px, rot ab 90 px, stillhalten unter 45 px, Boss grün 45 bis 85 px, Mindestabstand der Daumen für Quetsch-Schritte 240 px.
+
+Wer bei einem reifen Quetsch-Pickel zu eng ansetzt oder nur einen Daumen auflegt, sieht zwei blasse Kreise links und rechts vom Pickel, die zeigen, wo die Daumen hingehören.
+
+**Tutorial**
+
+- Startet beim ersten Spielstart von selbst vor der Levelauswahl. Danach über einen Knopf "So geht's" im Hauptmenü. Dass es gesehen wurde, steht im Spielstand.
+- Es läuft auf dem Gesicht, ohne Zeit, ohne Punkte, ohne Aua-Meter. Man kann nichts verlieren. "Überspringen" ist immer erreichbar.
+- Jeder Schritt hat ein bis zwei kurze Sätze in großer Schrift und, wo etwas zu tun ist, zwei Geister-Daumen, die die Bewegung vormachen. Es geht weiter, sobald man es selbst geschafft hat.
+- Ablauf:
+  1. Reif oder nicht: Drei Pickel nebeneinander, beschriftet mit "Noch nicht reif", "Reif!", "Platzt gleich!". Dann wächst ein unreifer Pickel vor den Augen heran. "Nur reife Pickel gehen auf."
+  2. Greifen: "Leg beide Daumen links und rechts neben den Pickel." Zielkreise zeigen, wo.
+  3. Quetsch-Pickel: Die Leiste wird erklärt, während man sie benutzt: "Die Leiste sagt, welcher Daumen dran ist", dann ein Schritt mit einem Daumen, "Zurück!", und zum Schluss "Beide!" bis zum Plopp.
+  4. Zieh-Pickel: dasselbe nach außen. "Flache lila Pickel ziehst du auseinander."
+  5. Fehler: "Nicht ins Rote!" und "Der andere Daumen hält still." Man probiert es an einem Pickel aus, Fehler kosten hier nichts. "Drei Fehler, und er ist zerquetscht."
+  6. Mitesser: "Mit einem Finger wegwischen."
+  7. Wunde Stelle: "Nicht anfassen, das tut weh!" Eine ist zu sehen; wer sie antippt, hört ihn schreien, ohne Folgen.
+  8. "Später kommen dicke Brocken: erst quetschen, dann ziehen. Los geht's!" Danach die Levelauswahl.
+- Mit der Maus lassen sich die Daumen-Schritte nicht ausführen. Dort zeigt jeder Schritt zusätzlich "Weiter".
+- Die Hinweise beim ersten Auftauchen von Quetsch-Pickel, Zieh-Pickel und Mitesser entfallen im Spiel, das Tutorial deckt sie ab. Die für Tiefen Brocken und Boss bleiben, höchstens einer gleichzeitig.
+
+### Phase 6 – Politur
 
 - Echte Sounds (eigene Jammer-Aufnahmen, Plopp-Geräusche), Lautstärke-/Stumm-Schalter.
 - Vibration am Handy bei Plopp (falls vom Browser unterstützt).
@@ -379,6 +445,6 @@ scripts/
 5. Menü und Ergebnis-Screen, Szenenwechsel.
 6. Effekte und Feinschliff für Phase 1.
 7. Web-Export einrichten und prüfen.
-8. Erst danach und nur auf ausdrücklichen Wunsch: Phase 2, dann Phase 3, dann Phase 4, dann Phase 5.
+8. Erst danach und nur auf ausdrücklichen Wunsch: Phase 2, dann Phase 3, dann Phase 4, dann Phase 5, dann Phase 6.
 
 Nach jedem Schritt prüfen, dass das Projekt fehlerfrei lädt (`godot --headless --import` bzw. Start der Hauptszene). Am Ende von Phase 1 kurz zusammenfassen, was umgesetzt wurde, welche Balancing-Werte gewählt wurden und was ich zum Austauschen des Gesichts tun muss.

@@ -5,6 +5,7 @@ extends "res://tests/test_base.gd"
 func run_tests() -> void:
 	_test_save_round_trip()
 	_test_save_broken_files()
+	_test_save_tutorial_seen()
 	_test_unlocking()
 	await _test_routed_one_finger()
 	await _test_routed_squeeze()
@@ -74,6 +75,49 @@ func _test_save_broken_files() -> void:
 	reset_save()
 
 
+## "tutorial_seen" in the save file (phase 5); files from before still load.
+func _test_save_tutorial_seen() -> void:
+	reset_save()
+	_check(not SaveManager.tutorial_seen(), "fresh: tutorial not seen")
+	# A save from phase 4: no "tutorial_seen".
+	var old := '{"version": 1, "levels": {"face": {"best_score": 2350, "best_stars": 2}}}'
+	var file := FileAccess.open(TEST_SAVE_PATH, FileAccess.WRITE)
+	file.store_string(old)
+	file.close()
+	SaveManager.reload()
+	_check_eq(SaveManager.best_score("face"), 2350, "old save: best score loads")
+	_check_eq(SaveManager.best_stars("face"), 2, "old save: stars load")
+	_check(GameState.is_unlocked(1), "old save: Rücken stays open")
+	_check(not SaveManager.tutorial_seen(), "old save: tutorial not seen yet")
+	SaveManager.set_tutorial_seen()
+	SaveManager.reload()
+	_check(SaveManager.tutorial_seen(), "seen after set_tutorial_seen, also after reload")
+	_check_eq(SaveManager.best_score("face"), 2350, "seen: the levels are kept")
+	SaveManager.record("back", 900, 1)
+	SaveManager.reload()
+	_check(SaveManager.tutorial_seen(), "a new result keeps seen")
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(TEST_SAVE_PATH))
+	_check(data is Dictionary and data.get("tutorial_seen") == true, "file has tutorial_seen")
+	_check(data is Dictionary and data.get("version") == 1, "file version stays 1")
+	for text: String in [
+		'{"version": 1, "levels": {}, "tutorial_seen": "yes"}',
+		'{"version": 1, "levels": {}, "tutorial_seen": 1}',
+		'{"version": 1, "levels": {}, "tutorial_seen": false}',
+		'{"version": 2, "levels": {}, "tutorial_seen": true}',
+	]:
+		file = FileAccess.open(TEST_SAVE_PATH, FileAccess.WRITE)
+		file.store_string(text)
+		file.close()
+		SaveManager.reload()
+		_check(not SaveManager.tutorial_seen(), "%s: not seen" % text)
+	file = FileAccess.open(TEST_SAVE_PATH, FileAccess.WRITE)
+	file.store_string('{"version": 1, "levels": {}, "tutorial_seen": true}')
+	file.close()
+	SaveManager.reload()
+	_check(SaveManager.tutorial_seen(), "seen read back")
+	reset_save()
+
+
 func _test_unlocking() -> void:
 	reset_save()
 	var unlocked := func() -> Array[bool]:
@@ -132,7 +176,7 @@ func _test_routed_squeeze() -> void:
 	await _send_touch(0, true, left)
 	await _send_touch(1, true, right)
 	_check(game.gripped() == pimple, "routed: two thumbs grip the pimple")
-	_check(_bar(game).visible, "routed: the bar shows")
+	_check(not _bar(game).is_idle(), "routed: the bar shows the step")
 	for step in [20.0, 40.0, 62.0]:
 		await _send_drag(0, left + Vector2(step, 0), Vector2(20, 0))
 	_check(absf(game.thumb_travel().x - 62.0) < 0.01, "routed: left travel 62")
@@ -148,7 +192,7 @@ func _test_routed_squeeze() -> void:
 	_check_eq(game.score, 100, "routed squeeze scores 100")
 	await _send_touch(1, false, right)
 	await _send_touch(0, false, left)
-	_check(not _bar(game).visible, "routed: bar gone")
+	_check(_bar(game).is_idle(), "routed: bar idle again")
 	game.free()
 
 
@@ -247,7 +291,10 @@ func _test_flow() -> void:
 	get_tree().change_scene_to_file(GameState.MENU_SCENE)
 	_check(await _wait_for_scene("MainMenu"), "menu shown")
 	await _tap_button("%PlayButton")
-	_check(await _wait_for_scene("LevelSelect"), "Spielen opens the level select")
+	_check(await _wait_for_scene("Tutorial"), "first Spielen opens the tutorial")
+	await _tap_button("%SkipButton")
+	_check(await _wait_for_scene("LevelSelect"), "Überspringen opens the level select")
+	_check(SaveManager.tutorial_seen(), "skipped: seen")
 	var back_button: LevelButton = _scene_node("%LevelButtons/Level_back")
 	_check(back_button.disabled and back_button.locked, "Rücken locked at the start")
 	await _tap_button("%LevelButtons/Level_back")

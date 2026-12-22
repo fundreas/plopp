@@ -3,16 +3,16 @@
 [ext_resource type="Script" uid="uid://cn8tv53uqbr3y" path="res://scripts/hud.gd" id="1_hud"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_back"]
-bg_color = Color(1, 1, 1, 0.6)
+bg_color = Color(0.93, 0.9, 0.86, 1)
 border_width_left = 4
 border_width_top = 4
 border_width_right = 4
 border_width_bottom = 4
 border_color = Color(0.29, 0.17, 0.11, 1)
-corner_radius_top_left = 22
-corner_radius_top_right = 22
-corner_radius_bottom_right = 22
-corner_radius_bottom_left = 22
+corner_radius_top_left = 20
+corner_radius_top_right = 20
+corner_radius_bottom_right = 20
+corner_radius_bottom_left = 20
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fill"]
 bg_color = Color(0.89, 0.29, 0.29, 1)
@@ -21,10 +21,29 @@ border_width_top = 4
 border_width_right = 4
 border_width_bottom = 4
 border_color = Color(0.29, 0.17, 0.11, 1)
-corner_radius_top_left = 22
-corner_radius_top_right = 22
-corner_radius_bottom_right = 22
-corner_radius_bottom_left = 22
+corner_radius_top_left = 20
+corner_radius_top_right = 20
+corner_radius_bottom_right = 20
+corner_radius_bottom_left = 20
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
+content_margin_left = 20.0
+content_margin_top = 12.0
+content_margin_right = 20.0
+content_margin_bottom = 14.0
+bg_color = Color(1, 0.965, 0.894, 1)
+border_width_left = 5
+border_width_top = 5
+border_width_right = 5
+border_width_bottom = 9
+border_color = Color(0.29, 0.169, 0.11, 1)
+corner_radius_top_left = 30
+corner_radius_top_right = 30
+corner_radius_bottom_right = 30
+corner_radius_bottom_left = 30
+shadow_color = Color(0.25, 0.12, 0.05, 0.28)
+shadow_size = 10
+shadow_offset = Vector2(0, 5)
 
 [node name="Hud" type="Control"]
 layout_mode = 3
@@ -36,31 +55,37 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("1_hud")
 
-[node name="Top" type="VBoxContainer" parent="."]
+[node name="Top" type="PanelContainer" parent="."]
+unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
-offset_left = 32.0
-offset_top = 28.0
-offset_right = -32.0
-offset_bottom = 228.0
+offset_left = 12.0
+offset_top = 10.0
+offset_right = -12.0
+offset_bottom = 154.0
 grow_horizontal = 2
 mouse_filter = 2
-theme_override_constants/separation = 10
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
-[node name="AuaRow" type="HBoxContainer" parent="Top"]
+[node name="Rows" type="VBoxContainer" parent="Top"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="AuaRow" type="HBoxContainer" parent="Top/Rows"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 16
 
-[node name="AuaLabel" type="Label" parent="Top/AuaRow"]
+[node name="AuaLabel" type="Label" parent="Top/Rows/AuaRow"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 44
+theme_override_font_sizes/font_size = 38
 text = "Aua"
 
-[node name="AuaBar" type="ProgressBar" parent="Top/AuaRow"]
+[node name="AuaBar" type="ProgressBar" parent="Top/Rows/AuaRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 48)
+custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
@@ -69,31 +94,32 @@ theme_override_styles/background = SubResource("StyleBoxFlat_back")
 theme_override_styles/fill = SubResource("StyleBoxFlat_fill")
 show_percentage = false
 
-[node name="InfoRow" type="HBoxContainer" parent="Top"]
+[node name="InfoRow" type="HBoxContainer" parent="Top/Rows"]
 layout_mode = 2
 mouse_filter = 2
 
-[node name="ScoreLabel" type="Label" parent="Top/InfoRow"]
+[node name="ScoreLabel" type="Label" parent="Top/Rows/InfoRow"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 44
+theme_override_font_sizes/font_size = 38
 text = "Punkte 0"
 
-[node name="TimeLabel" type="Label" parent="Top/InfoRow"]
+[node name="ComboLabel" type="Label" parent="Top/Rows/InfoRow"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 44
-text = "Zeit 1:15"
-horizontal_alignment = 2
-
-[node name="ComboLabel" type="Label" parent="Top"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 40
+theme_override_font_sizes/font_size = 34
 text = "Combo ×1"
 horizontal_alignment = 1
+
+[node name="TimeLabel" type="Label" parent="Top/Rows/InfoRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 38
+text = "Zeit 2:00"
+horizontal_alignment = 2
 
 [node name="Banner" type="Label" parent="."]
 unique_name_in_owner = true

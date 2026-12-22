@@ -16,7 +16,7 @@ squeeze_count = 5
 pull_count = 5
 steps_per_pimple = 3
 blackhead_count = 3
-deep_count = 3
+deep_count = 2
 boss_count = 1
 ripen_time_factor = 0.75
 spawn_zones = Dictionary[String, Rect2]({
@@ -26,8 +26,8 @@ spawn_zones = Dictionary[String, Rect2]({
 "Bauch": Rect2(0.22, 0.7, 0.56, 0.21)
 })
 min_pimple_distance = 0.19
-pimples_at_start = 3
-spawn_interval = 4.8
-max_pimples_on_screen = 4
-time_limit = 90.0
-star_thresholds = PackedInt32Array(1900, 3800, 5700)
+pimples_at_start = 1
+max_pimples_on_screen = 3
+refill_delay = 2.0
+time_limit = 120.0
+star_thresholds = PackedInt32Array(1700, 3400, 5100)

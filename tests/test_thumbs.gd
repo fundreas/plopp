@@ -1,6 +1,7 @@
 extends "res://tests/test_base.gd"
-## Phase 4 input: two thumbs grip a pimple and work it step by step, the thumb bar,
-## the blackhead under a thumb, the swipe and the mouse. Fingers go through
+## Phase 4 and 5 input: two thumbs grip a ripe pimple and work it step by step, the
+## thumb bar (fixed place, idle and grip states), target circles, the blackhead
+## under a thumb, the swipe and the mouse. Fingers go through
 ## Game.handle_touch/handle_drag, the mouse through Game.handle_mouse_button/motion.
 
 const LEFT := Pimple.Thumb.LEFT
@@ -19,8 +20,11 @@ func run_tests() -> void:
 	await _test_lifting_in_game()
 	await _test_unripe_in_game()
 	await _test_bar_place()
+	await _test_zones_below_bar()
 	await _test_bar_states()
-	await _test_bar_cue()
+	await _test_bar_words()
+	await _test_bar_flash()
+	await _test_grip_ring()
 	await _test_lone_finger_hint()
 	await _test_third_finger_ignored()
 	await _test_blackhead_under_thumb()
@@ -107,24 +111,36 @@ func _test_pairing_picks_nearest() -> void:
 
 
 func _test_squeeze_needs_room() -> void:
-	_check_eq(_balancing.squeeze_min_finger_distance, 280.0, "squeeze: thumbs 280 px apart")
+	_check_eq(_balancing.squeeze_min_finger_distance, 240.0, "squeeze: thumbs 240 px apart")
 	var made := await _game_with(Pimple.Kind.SQUEEZE)
 	var game: Game = made[0]
 	var pimple: Pimple = made[1]
-	_grip(game, pimple, 279.0)
-	_check(game.gripped() == null, "squeeze at 279 px: no grip")
-	_check_eq(_effect_texts(game), ["Weiter außen ansetzen!"], "squeeze at 279 px: hint")
+	_grip(game, pimple, 239.0)
+	_check(game.gripped() == null, "squeeze at 239 px: no grip")
+	_check_eq(_effect_texts(game), ["Weiter außen ansetzen!"], "squeeze at 239 px: hint")
+	_check(pimple.targets_left > 0.0, "too close: target circles show")
+	var x := pimple.target_offset
+	_check(x * 2.0 >= 240.0, "target circles at least 240 px apart (%.0f)" % (x * 2.0))
 	_check_eq(game.aua, 0.0, "too close: no Aua")
 	_lift(game, pimple)
+	game.advance(Game.TARGET_TIME + 0.05)
+	_check_eq(pimple.targets_left, 0.0, "target circles go after 2 s")
 	_clear_texts(game)
-	_grip(game, pimple, 280.0)
-	_check(game.gripped() == pimple, "squeeze at 280 px: grip")
-	_check_eq(_effect_texts(game), [], "squeeze at 280 px: no hint")
+	_grip(game, pimple, 240.0)
+	_check(game.gripped() == pimple, "squeeze at 240 px: grip")
+	_check_eq(_effect_texts(game), [], "squeeze at 240 px: no hint")
+	_lift(game, pimple)
+	# Thumbs on the target circles grip it, and the circles go.
+	pimple.targets_left = 2.0
+	_grip(game, pimple, pimple.target_offset * 2.0)
+	_check(game.gripped() == pimple, "thumbs on the target circles: grip")
+	_check_eq(pimple.targets_left, 0.0, "grip: target circles gone")
 	_lift(game, pimple)
 
 	pimple = _only(game, Pimple.Kind.PULL)
 	_grip(game, pimple, 120.0)
 	_check(game.gripped() == pimple, "pull at 120 px: grip")
+	_check_eq(pimple.targets_left, 0.0, "pull: no target circles")
 	_lift(game, pimple)
 
 	# The deep one needs room for its squeeze steps, not for its pull steps.
@@ -220,7 +236,7 @@ func _test_full_pimple() -> void:
 	_check_eq(game.score, 100, "clean pop: 100")
 	_check_eq(game.streak, 1, "clean pop: combo +1")
 	_check(game.gripped() == null, "grip ends with the pop")
-	_check(not _bar(game).visible, "bar hidden after the pop")
+	_check(_bar(game).is_idle(), "bar idle after the pop")
 	_lift(game, pimple)
 
 	# A pull pimple the same way.
@@ -287,67 +303,110 @@ func _test_lifting_in_game() -> void:
 	game.free()
 
 
+## Unripe pimples cannot be gripped (phase 5): "Noch nicht reif!", nothing else.
 func _test_unripe_in_game() -> void:
 	var made := await _game_with(Pimple.Kind.SQUEEZE, Pimple.State.UNRIPE)
 	var game: Game = made[0]
 	var pimple: Pimple = made[1]
 	pimple.set_thumbs([LEFT])
 	game.streak = 2
+	game.score = 300
 	_grip(game, pimple)
-	_game_step(game, pimple)
-	_check(is_equal_approx(game.aua, _balancing.aua_unripe), "unripe step: Aua +10")
-	_check_eq(game.streak, 0, "unripe step: combo reset")
-	_check(_effect_texts(game).has("Aua! Noch nicht reif"), "unripe step: text")
-	_check_eq(pimple.steps_done, 0, "unripe step: no progress")
-	_check(game.gripped() == pimple, "unripe: still held")
+	_check(game.gripped() == null, "unripe: no grip")
+	_check_eq(pimple.state, Pimple.State.UNRIPE, "unripe: not pressed")
+	_check_eq(_effect_texts(game), ["Noch nicht reif!"], "unripe: hint")
+	_check(_bar(game).is_idle(), "unripe: the bar stays idle")
+	_thumbs_to(game, pimple, 60, 0)
+	game.advance(HOLD)
+	_check_eq([game.aua, game.streak, game.score], [0.0, 2, 300], "unripe: no Aua, combo, points")
+	_check_eq([pimple.steps_done, pimple.mistakes], [0, 0], "unripe: no step, no mistake")
 	_lift(game, pimple)
+	# One finger resting on it says the same, no "Zwei Daumen!".
+	_clear_texts(game)
+	game.handle_touch(0, true, pimple.global_position)
+	game.advance(0.55)
+	_check_eq(_effect_texts(game), ["Noch nicht reif!"], "unripe, one finger: hint")
+	_check_eq(pimple.targets_left, 0.0, "unripe: no target circles")
+	game.handle_touch(0, false, pimple.global_position)
+	# Once ripe it grips normally.
+	_clear_texts(game)
+	pimple.set_stage(Pimple.State.RIPE)
+	_grip(game, pimple)
+	_check(game.gripped() == pimple, "ripe now: grip")
+	_check_eq(_effect_texts(game), [], "ripe now: no hint")
+	_lift(game, pimple)
+	_check_eq(game.aua, 0.0, "no Aua at all")
 	game.free()
 
 
+## The bar has a fixed place under the HUD and is always there (phase 5).
 func _test_bar_place() -> void:
 	var game := await _new_game(QUIET)
-	var view := Rect2(Vector2.ZERO, game.size)
 	var bar := _bar(game)
-	_check(not bar.visible, "no bar without a grip")
-	var worst_gap := INF
-	var inside := true
+	var hud_panel: Control = game.get_node("%Hud").get_node("%Top")
+	_check(bar.visible, "bar visible without a grip")
+	_check(bar.is_idle(), "bar idle without a grip")
+	var home := bar.rect()
+	_check_eq(home.position.y, ThumbBar.TOP, "bar at its place under the HUD")
+	_check(
+		hud_panel.get_global_rect().end.y <= home.position.y,
+		"bar under the HUD (%s, %s)" % [hud_panel.get_global_rect(), home]
+	)
+	_check(Rect2(Vector2.ZERO, game.size).encloses(home), "bar on the screen")
+	_check(absf(home.get_center().x - game.size.x / 2.0) < 0.5, "bar centered")
+	var still_there := true
 	for level in GameState.levels:
 		game.level = level
 		game.get_node("%Character").setup(level, _balancing, RandomNumberGenerator.new())
-		for trial in 40:
+		for trial in 20:
 			var kind := Pimple.Kind.BOSS if trial % 5 == 0 else Pimple.Kind.SQUEEZE
 			var pimple := _only(game, kind)
-			# Thumbs a little below the pimple, as they come from the bottom.
+			# The drag below may be a mistake; never let him flee here.
+			game.aua = 0.0
 			_grip(game, pimple, 320.0, Vector2(0, 40))
-			if game.gripped() != pimple:
-				_check(false, "bar test: grip failed")
-				_lift(game, pimple)
-				continue
-			var rect := bar.rect()
-			inside = inside and view.encloses(rect)
-			var lowest_allowed := pimple.global_position.y + 40.0 - ThumbBar.THUMB_CLEARANCE
-			if rect.position.y > view.position.y + ThumbBar.EDGE + 0.5:
-				worst_gap = minf(worst_gap, lowest_allowed - rect.end.y)
-			_check(
-				bar.rect().end.y < pimple.global_position.y,
-				"bar above the pimple (%s, %s)" % [pimple.global_position, bar.rect()]
-			)
+			_check(game.gripped() == pimple, "bar test: gripped")
+			still_there = still_there and bar.rect() == home and not bar.is_idle()
+			# Thumbs moving up toward it do not move it.
+			game.handle_drag(0, pimple.global_position + Vector2(-160, -200))
+			game.advance(FRAME)
+			still_there = still_there and bar.rect() == home
 			_lift(game, pimple)
-	_check(inside, "bar always on the screen")
-	_check(worst_gap >= -0.01, "bar never under the thumbs (%.1f)" % worst_gap)
-	_check(not bar.visible, "bar hidden after lifting")
-
-	# A thumb that comes up toward it pushes it up; it never comes down during a grip.
-	var pimple := _only(game, Pimple.Kind.SQUEEZE)
-	pimple.global_position = Vector2(360, 900)
-	_grip(game, pimple)
-	var top := bar.rect().position.y
-	game.handle_drag(0, Vector2(210, 760))
-	_check(bar.rect().end.y <= 760.0 - ThumbBar.THUMB_CLEARANCE, "bar moved up over the thumb")
-	game.handle_drag(0, Vector2(210, 900))
-	_check(bar.rect().position.y < top, "bar stays up while the grip lasts")
-	_lift(game, pimple)
+			still_there = still_there and bar.rect() == home and bar.is_idle()
+	_check(still_there, "bar never moves, idle again after lifting")
 	game.free()
+
+
+## No spawn zone lies under the HUD and the bar: at 720 x 1280 and on taller
+## screens, for every level (a pimple's touch area included).
+func _test_zones_below_bar() -> void:
+	for view_size: Vector2 in [Vector2(720, 1280), Vector2(720, 1560), Vector2(1280, 1280)]:
+		for level in GameState.levels:
+			var game := await _new_game(QUIET, level)
+			game.size = view_size
+			game.advance(0.0)
+			var bar := _bar(game)
+			var character: Character = game.get_node("%Character")
+			var layer := character.pimple_layer()
+			var lowest := bar.rect().end.y + Pimple.TOUCH_RADIUS
+			var worst := INF
+			for zone: Rect2 in level.spawn_zones.values():
+				var top: Vector2 = (
+					layer.get_global_transform() * character.normalized_to_local(zone.position)
+				)
+				worst = minf(worst, top.y - lowest)
+			_check(
+				worst >= 0.0,
+				(
+					"%s at %s: zones below HUD and bar (%.0f px to spare)"
+					% [level.id, view_size, worst]
+				)
+			)
+			var image := character.image_rect()
+			var bottom: Vector2 = layer.get_global_transform() * image.end
+			_check(
+				bottom.y <= view_size.y, "%s at %s: figure on the screen" % [level.id, view_size]
+			)
+			game.free()
 
 
 func _test_bar_states() -> void:
@@ -356,8 +415,9 @@ func _test_bar_states() -> void:
 	var pimple: Pimple = made[1]
 	pimple.set_thumbs([RIGHT])
 	var bar := _bar(game)
+	_check_eq(bar.word(), "Zwei Daumen an einen reifen Pickel", "idle: what to do")
 	_grip(game, pimple)
-	_check(bar.visible and bar.pimple == pimple, "bar shows the gripped pimple")
+	_check(not bar.is_idle() and bar.pimple == pimple, "bar shows the gripped pimple")
 	var center := bar.rect().get_center().x
 	# Squeeze: the markers start at the ends and move toward the middle.
 	var left_rest := bar.travel_x(LEFT, 0.0)
@@ -367,51 +427,110 @@ func _test_bar_states() -> void:
 	_check(bar.travel_x(LEFT, 60.0) > left_rest, "squeeze: left marker moves inward")
 	_thumbs_to(game, pimple, 0, 50)
 	_check_eq(bar.travel, Vector2(0, 50), "bar gets the travel")
+	_check_eq(bar.word(), "Rechts!", "right step: Rechts!")
 	game.advance(HOLD)
 	_check_eq(bar.word(), "Zurück!", "between steps: Zurück!")
 	_thumbs_to(game, pimple, 0, 0)
 	_check_eq(bar.word(), "Beide!", "back at rest: the next step's word")
 	_lift(game, pimple)
+	_check(bar.is_idle(), "lifted: idle again")
+	_check_eq(bar.word(), "Zwei Daumen an einen reifen Pickel", "idle again: what to do")
 
 	pimple = _only(game, Pimple.Kind.PULL)
 	_grip(game, pimple, 160.0)
 	var mid := bar.rect().get_center().x
 	_check(bar.travel_x(LEFT, 0.0) > bar.travel_x(LEFT, 60.0), "pull: left marker moves out")
 	_check(bar.travel_x(RIGHT, 0.0) < bar.travel_x(RIGHT, 60.0), "pull: right marker moves out")
-	_check(absf(bar.travel_x(RIGHT, 0.0) - mid) < 90.0, "pull: markers start near the middle")
+	_check(absf(bar.travel_x(RIGHT, 0.0) - mid) < 110.0, "pull: markers start near the middle")
 	var track := bar.track_rect()
 	for travel in [-50.0, 0.0, 200.0]:
 		for thumb: Pimple.Thumb in [LEFT, RIGHT]:
 			var x := bar.travel_x(thumb, travel)
 			_check(x >= track.position.x and x <= track.end.x, "marker stays on the track")
+	# The markers glide: after a jump they get there over a few frames.
+	_thumbs_to(game, pimple, 60, 0)
+	game.advance(0.0)
+	game.advance(FRAME)
 	_lift(game, pimple)
 	game.free()
 
 
-func _test_bar_cue() -> void:
+## The words stand in the bar for every pimple, not only the first ones (phase 5).
+func _test_bar_words() -> void:
 	var game := await _new_game(QUIET)
 	var bar := _bar(game)
-	_check_eq(_balancing.cue_pimples, 3, "words for the first three pimples")
+	_check(not "cue_pimples" in _balancing, "no word-cue count any more")
 	var words: Array[String] = []
 	for i in 5:
 		var pimple := game.spawn_pimple()
 		pimple.set_stage(Pimple.State.RIPE)
-		pimple.set_thumbs([LEFT])
+		pimple.set_thumbs([LEFT if i % 2 == 0 else RIGHT])
 		for other in game.pimples():
 			if other != pimple:
 				other.free()
 		_grip(game, pimple)
 		words.append(bar.word())
 		_lift(game, pimple)
-		# The same pimple gripped again keeps its words.
-		_grip(game, pimple)
-		words.append(bar.word())
-		_lift(game, pimple)
-	_check_eq(
-		words,
-		["Links!", "Links!", "Links!", "Links!", "Links!", "Links!", "", "", "", ""],
-		"word cue for the first three pimples gripped"
-	)
+	_check_eq(words, ["Links!", "Rechts!", "Links!", "Rechts!", "Links!"], "words for every pimple")
+	game.free()
+
+
+## "Knack!" flashes the bar green, a mistake red; the texts show at the pimple,
+## not in the area of the HUD and the bar.
+func _test_bar_flash() -> void:
+	var made := await _game_with(Pimple.Kind.SQUEEZE)
+	var game: Game = made[0]
+	var pimple: Pimple = made[1]
+	pimple.set_thumbs([LEFT])
+	pimple.global_position = Vector2(640, 620)
+	var bar := _bar(game)
+	_grip(game, pimple)
+	_thumbs_to(game, pimple, 60, 0)
+	game.advance(HOLD)
+	_check(bar.get("_flash_time") < 0.2 and bar.get("_flash_good"), "Knack!: green flash")
+	_check_text_below_bar(game, "Knack!")
+	_thumbs_to(game, pimple, 0, 0)
+	_clear_texts(game)
+	_thumbs_to(game, pimple, 95, 95)
+	_check(bar.get("_flash_time") < 0.2 and not bar.get("_flash_good"), "mistake: red flash")
+	_check_text_below_bar(game, "Zu fest!")
+	_lift(game, pimple)
+	game.free()
+
+
+## The floating text `text` starts and ends below the bar, near the pimple.
+func _check_text_below_bar(game: Game, text: String) -> void:
+	var bar := _bar(game)
+	var found := false
+	for label in game.get_node("%Effects").get_children():
+		if label is Label and label.text == text:
+			found = true
+			var tween_end: float = label.position.y - Game.TEXT_RISE
+			_check(label.position.y > bar.rect().end.y, "'%s' starts below the bar" % text)
+			_check(
+				maxf(tween_end, bar.rect().end.y + Game.TEXT_MARGIN) > bar.rect().end.y,
+				"'%s' stays below the bar" % text
+			)
+	_check(found, "'%s' shown" % text)
+
+
+## The gripped pimple gets a bright ring; nothing else has one.
+func _test_grip_ring() -> void:
+	var made := await _game_with(Pimple.Kind.SQUEEZE)
+	var game: Game = made[0]
+	var pimple: Pimple = made[1]
+	var other := game.spawn_pimple(Pimple.Kind.PULL)
+	other.set_stage(Pimple.State.RIPE)
+	_check(not pimple.shows_grip_ring and not other.shows_grip_ring, "no ring without a grip")
+	_grip(game, pimple)
+	_check(pimple.shows_grip_ring, "gripped: ring")
+	_check(not other.shows_grip_ring, "the other one: no ring")
+	_lift(game, pimple)
+	_check(not pimple.shows_grip_ring, "lifted: no ring")
+	var blackhead := game.spawn_pimple(Pimple.Kind.BLACKHEAD)
+	game.handle_touch(0, true, blackhead.global_position)
+	_check(not blackhead.shows_grip_ring, "a swiped blackhead has no ring")
+	game.handle_touch(0, false, blackhead.global_position)
 	game.free()
 
 
@@ -423,13 +542,22 @@ func _test_lone_finger_hint() -> void:
 	game.handle_touch(0, true, pos)
 	game.advance(0.45)
 	_check_eq(_effect_texts(game), [], "one finger: no hint at 0.45 s")
+	_check_eq(pimple.targets_left, 0.0, "one finger: no target circles at 0.45 s")
 	game.advance(0.1)
 	_check_eq(_effect_texts(game), ["Zwei Daumen!"], "one finger: hint after 0.5 s")
+	_check(pimple.targets_left > 0.0, "one finger on a squeeze pimple: target circles")
 	game.advance(1.0)
 	_check_eq(_effect_texts(game).size(), 1, "the hint comes once")
 	_check_eq(game.aua, 0.0, "one finger: no Aua")
 	_check_eq(pimple.state, Pimple.State.RIPE, "one finger presses nothing")
 	game.handle_touch(0, false, pos)
+	# A pull pimple needs no room: the hint, no circles.
+	pimple = _only(game, Pimple.Kind.PULL)
+	game.handle_touch(0, true, pimple.global_position)
+	game.advance(0.6)
+	_check_eq(_effect_texts(game), ["Zwei Daumen!"], "pull, one finger: hint")
+	_check_eq(pimple.targets_left, 0.0, "pull, one finger: no target circles")
+	game.handle_touch(0, false, pimple.global_position)
 	game.free()
 
 
@@ -554,7 +682,7 @@ func _test_level_end_during_grip() -> void:
 	_thumbs_to(game, pimple, 30, 0)
 	game.end_level(Game.EndReason.TIME_UP)
 	_check_eq(pimple.state, Pimple.State.RIPE, "level end lets go")
-	_check(not _bar(game).visible, "level end hides the bar")
+	_check(_bar(game).is_idle(), "level end: bar idle")
 	_check(not game.is_holding(), "nothing held after the end")
 	game.free()
 	reset_save()

@@ -27,8 +27,8 @@ spawn_zones = Dictionary[String, Rect2]({
 "Kinn": Rect2(0.4, 0.82, 0.2, 0.06)
 })
 min_pimple_distance = 0.19
-pimples_at_start = 3
-spawn_interval = 6.0
-max_pimples_on_screen = 4
-time_limit = 90.0
+pimples_at_start = 1
+max_pimples_on_screen = 2
+refill_delay = 3.5
+time_limit = 120.0
 star_thresholds = PackedInt32Array(1300, 2550, 3850)

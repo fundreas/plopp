@@ -25,7 +25,7 @@ const QUIET := {
 	"boss_count": 0,
 	"time_limit": 1000.0,
 	"pimples_at_start": 0,
-	"spawn_interval": 1000.0,
+	"refill_delay": 1000.0,
 }
 ## Thumbs land this far apart (px) in the helpers: enough for a squeeze.
 const SPREAD := 300.0
@@ -132,6 +132,8 @@ func _wait_for_scene(scene_name: String) -> bool:
 		await get_tree().process_frame
 		if get_tree().current_scene and get_tree().current_scene.name == scene_name:
 			return true
+	var current := get_tree().current_scene
+	printerr("waited for %s, current scene: %s" % [scene_name, current.name if current else "none"])
 	return false
 
 

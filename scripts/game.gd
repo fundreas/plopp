@@ -4,10 +4,18 @@ extends Control
 ## score, combo, Aua and time. The whole round runs on advance(), so tests can
 ## drive it frame by frame without the real clock.
 ##
-## Input (PLAN.md phase 4): on a touchscreen two thumbs grip a pimple and the game
-## turns their movement into a travel per thumb that the pimple judges step by step
-## (handle_touch/handle_drag); one finger swipes a blackhead, a finger on a sore
-## spot hurts. The mouse only swipes blackheads (handle_mouse_button/handle_mouse_motion).
+## Input (PLAN.md phase 4): on a touchscreen two thumbs grip a ripe pimple and the
+## game turns their movement into a travel per thumb that the pimple judges step by
+## step (handle_touch/handle_drag); one finger swipes a blackhead, a finger on a
+## sore spot hurts. The mouse only swipes blackheads (handle_mouse_button/
+## handle_mouse_motion).
+##
+## Pacing (phase 5): a round starts with one pimple; a new one comes only when
+## there is room on the screen and no sooner than the level's refill delay after
+## the last one appeared or went away. The thumb bar has a fixed place under the HUD.
+##
+## With `practice` on (the tutorial) there is no clock, no score, no Aua and no
+## end, and nothing spawns by itself.
 
 ## Sent for every new pimple, also the ones spawned outside the spawn order.
 signal pimple_spawned(pimple: Pimple)
@@ -23,7 +31,7 @@ const RESULT_DELAY := 1.4
 const SPAWN_TRIES := 30
 const TEXT_GOOD := Color("2e9e4a")
 const TEXT_BAD := Color("d93636")
-const TEXT_HINT := Color("2a5fc4")
+const TEXT_HINT := Style.BLUE
 ## Seconds a floating text rises; hints stay longer.
 const TEXT_TIME := 0.9
 const HINT_TIME := 1.8
@@ -34,25 +42,23 @@ const TEXT_OUTLINE := 12
 const TEXT_MARGIN := 8.0
 ## How far a floating text rises (px).
 const TEXT_RISE := 110.0
+## The shortest rise of a text kept out of the HUD and the bar (px).
+const TEXT_MIN_RISE := 30.0
 ## Shake of the figure when a sore spot is touched (the normal one is Character.SHAKE_STRENGTH).
 const SCREAM_SHAKE := 34.0
-## Shown the first time a type appears in a round (touchscreen)...
+## Seconds the target circles for the thumbs show.
+const TARGET_TIME := 2.0
+## Shown the first time a type appears in a round (touchscreen; the tutorial
+## explains the others). At most one shows at a time.
 const HINTS: Dictionary[Pimple.Kind, String] = {
-	Pimple.Kind.SQUEEZE: "Daumen nach innen!",
-	Pimple.Kind.PULL: "Daumen nach außen!",
-	Pimple.Kind.BLACKHEAD: "Wischen!",
 	Pimple.Kind.DEEP: "Erst quetschen,\ndann ziehen!",
 	Pimple.Kind.BOSS: "Boss!\nErst quetschen, dann ziehen!",
 }
-## ...and for a player with a mouse, who can only swipe blackheads.
-const MOUSE_HINTS: Dictionary[Pimple.Kind, String] = {
-	Pimple.Kind.BLACKHEAD: "Wischen!",
-}
 const LONE_FINGER_HINT := "Zwei Daumen!"
+const UNRIPE_HINT := "Noch nicht reif!"
 const MOUSE_HINT := "Zwei Daumen am Handy!"
 const FAR_APART_HINT := "Weiter außen ansetzen!"
 const FAIL_TEXTS: Dictionary[Pimple.FailReason, String] = {
-	Pimple.FailReason.UNRIPE: "Aua! Noch nicht reif",
 	Pimple.FailReason.NO_SWIPE: "Wischen!",
 	Pimple.FailReason.TOO_HARD: "Zu fest!",
 	Pimple.FailReason.WRONG_THUMB: "Falscher Daumen!",
@@ -71,16 +77,19 @@ var ended: bool = false
 var end_reason: EndReason = EndReason.DONE
 ## Switches to the result screen after the level ends. Tests turn this off.
 var show_result_on_end: bool = true
+## The tutorial: no clock, no score, no Aua, no end, no spawning, no HUD. Set
+## before the node enters the tree.
+var practice: bool = false
 
 var _started: bool = false
-var _spawn_timer: float = 0.0
+## Seconds since the last pimple appeared or went away (refill).
+var _refill_wait: float = 0.0
 var _rng := RandomNumberGenerator.new()
 ## Kinds still to spawn, in order (boss last).
 var _queue: Array[Pimple.Kind] = []
-## Kinds that already had their hint this round.
+## Kinds that already had their hint this round, and the hint showing now.
 var _hinted: Array[Pimple.Kind] = []
-## Pimples whose bar spells the steps out (the first ones gripped this round).
-var _cued: Array[Pimple] = []
+var _hint_label: Label = null
 ## The one pimple in work and how it is held.
 var _pressed: Pimple = null
 var _grip: Grip = Grip.NONE
@@ -111,8 +120,11 @@ func _ready() -> void:
 		balancing = GameState.balancing
 	_rng.randomize()
 	time_left = level.time_limit
-	_queue = level.spawn_order(_rng)
+	if not practice:
+		_queue = level.spawn_order(_rng)
 	_character.setup(level, balancing, _rng)
+	_hud.visible = not practice
+	_update_bar()
 	_update_hud()
 
 
@@ -152,7 +164,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Makes the round repeatable (spawn order, positions, ripening). Call before the first advance().
 func set_seed(new_seed: int) -> void:
 	_rng.seed = new_seed
-	if not _started:
+	if not _started and not practice:
 		_queue = level.spawn_order(_rng)
 		_character.setup(level, balancing, _rng)
 
@@ -165,7 +177,10 @@ func advance(delta: float) -> void:
 		_started = true
 		for _i in mini(level.pimples_at_start, _queue.size()):
 			_spawn_next()
-	time_left = maxf(time_left - delta, 0.0)
+	if not practice:
+		time_left = maxf(time_left - delta, 0.0)
+	# Counted before the pimples move on: one that leaves in this frame starts it at 0.
+	_refill_wait += delta
 	aua = maxf(aua - balancing.aua_decay_per_second * delta, 0.0)
 	_character.advance(delta)
 	for pimple in pimples():
@@ -173,9 +188,10 @@ func advance(delta: float) -> void:
 	if ended:
 		return
 	_update_lone_finger(delta)
-	_update_spawning(delta)
+	_update_spawning()
 	_check_end()
 	_character.set_aua(aua)
+	_bar.advance(delta)
 	_update_bar()
 	_update_hud()
 
@@ -234,8 +250,8 @@ func handle_mouse_motion(pos: Vector2) -> void:
 		_pressed.drag_to(pos)
 
 
-## The pressable pimple (no blackhead) nearest to `center` within the grip distance
-## (bigger for the boss), or null.
+## The pimple on the skin (no blackhead, ripe or not) nearest to `center` within
+## the grip distance (bigger for the boss), or null.
 func _grip_target(center: Vector2) -> Pimple:
 	var best: Pimple = null
 	var best_distance := INF
@@ -334,10 +350,15 @@ func _try_grip() -> bool:
 	var pimple := _grip_target((left + right) / 2.0)
 	if pimple == null:
 		return false
+	if not pimple.ripe:
+		# Not grippable yet: only the hint, nothing else.
+		_float_text(pimple, UNRIPE_HINT, TEXT_HINT)
+		return true
 	var distance := left.distance_to(right)
 	var squeeze := pimple.current_motion() == Balancing.Motion.SQUEEZE
 	if squeeze and distance < balancing.squeeze_min_finger_distance:
 		_float_text(pimple, FAR_APART_HINT, TEXT_HINT)
+		pimple.targets_left = TARGET_TIME
 		return true
 	if distance < balancing.grip_min_finger_distance:
 		return false
@@ -362,8 +383,7 @@ func _try_grip() -> bool:
 			inward = start.direction_to(_fingers[indices[1 - i]])
 		_thumb_start[index] = start
 		_thumb_inward[index] = inward
-	if not _cued.has(pimple) and _cued.size() < balancing.cue_pimples:
-		_cued.append(pimple)
+	pimple.targets_left = 0.0
 	_lone_finger = -1
 	_update_bar()
 	return true
@@ -378,18 +398,12 @@ func _update_thumbs() -> void:
 
 
 func _update_bar() -> void:
+	_bar.place(Rect2(Vector2.ZERO, size))
 	var pimple := gripped()
 	if pimple == null:
-		_bar.hide_bar()
-		return
-	var travel := thumb_travel()
-	_bar.show_grip(
-		pimple,
-		travel,
-		[_fingers[_grip_fingers[0]], _fingers[_grip_fingers[1]]],
-		Rect2(Vector2.ZERO, size),
-		_cued.has(pimple)
-	)
+		_bar.show_idle()
+	else:
+		_bar.show_grip(pimple, thumb_travel())
 
 
 func _update_lone_finger(delta: float) -> void:
@@ -401,7 +415,12 @@ func _update_lone_finger(delta: float) -> void:
 	_lone_time += delta
 	if _lone_time >= balancing.lone_finger_hint_time:
 		_lone_finger = -1
+		if not _lone_pimple.ripe:
+			_float_text(_lone_pimple, UNRIPE_HINT, TEXT_HINT)
+			return
 		_float_text(_lone_pimple, LONE_FINGER_HINT, TEXT_HINT)
+		if _lone_pimple.current_motion() == Balancing.Motion.SQUEEZE:
+			_lone_pimple.targets_left = TARGET_TIME
 
 
 ## All pimple nodes, including popped and burst ones that still show a mark.
@@ -454,19 +473,37 @@ func spawn_pimple(kind: Pimple.Kind = Pimple.Kind.SQUEEZE) -> Pimple:
 	pimple.crushed.connect(_on_pimple_crushed.bind(pimple))
 	pimple.step_done.connect(_on_pimple_step_done.bind(pimple))
 	spawned += 1
+	_refill_wait = 0.0
 	pimple_spawned.emit(pimple)
-	var hints := MOUSE_HINTS if GameState.uses_mouse else HINTS
-	if hints.has(kind) and not _hinted.has(kind):
+	# A mouse player cannot work these anyway.
+	if HINTS.has(kind) and not _hinted.has(kind) and not GameState.uses_mouse:
 		_hinted.append(kind)
-		_float_text(pimple, hints[kind], TEXT_HINT, HINT_TIME)
+		if is_instance_valid(_hint_label):
+			_hint_label.queue_free()
+		_hint_label = _float_text(pimple, HINTS[kind], TEXT_HINT, HINT_TIME)
 	return pimple
 
 
+## Adds Aua (not in practice) and shakes the figure.
 func add_aua(amount: float) -> void:
-	aua = minf(aua + amount, balancing.aua_max)
-	_character.set_aua(aua)
+	if not practice:
+		aua = minf(aua + amount, balancing.aua_max)
+		_character.set_aua(aua)
 	_character.shake()
 	_check_end()
+
+
+## Adds `points` to the score (never below 0; not in practice).
+func _add_points(points: int) -> void:
+	if not practice:
+		score = maxi(score + points, 0)
+
+
+## `text` with the points after it ("Plopp! +100"); in practice without them.
+func _points_text(text: String, points: int) -> String:
+	if practice:
+		return text
+	return "%s %s%d" % [text, "+" if points > 0 else "", points]
 
 
 func end_level(reason: EndReason) -> void:
@@ -478,7 +515,7 @@ func end_level(reason: EndReason) -> void:
 		var pimple := _pressed
 		_clear_press()
 		pimple.cancel_press()
-	_bar.hide_bar()
+	_bar.show_idle()
 	# A round he fled from earns no stars, whatever the score.
 	var stars := 0 if reason == EndReason.FLED else level.stars_for(score)
 	GameState.finish_level(level, score, stars, reason)
@@ -503,14 +540,11 @@ func _go_to_result() -> void:
 	GameState.show_result()
 
 
-func _update_spawning(delta: float) -> void:
-	if _queue.is_empty():
+func _update_spawning() -> void:
+	if _queue.is_empty() or _refill_wait < level.refill_delay:
 		return
-	_spawn_timer += delta
-	if _spawn_timer >= level.spawn_interval:
-		if active_pimples().size() < level.max_pimples_on_screen:
-			_spawn_next()
-			_spawn_timer = 0.0
+	if active_pimples().size() < level.max_pimples_on_screen:
+		_spawn_next()
 
 
 func _spawn_next() -> void:
@@ -518,7 +552,7 @@ func _spawn_next() -> void:
 
 
 func _check_end() -> void:
-	if ended:
+	if ended or practice:
 		return
 	if aua >= balancing.aua_max:
 		end_level(EndReason.FLED)
@@ -587,7 +621,7 @@ func _clear_press(pimple: Pimple = null) -> void:
 		_grip_fingers = []
 		_thumb_start = {}
 		_thumb_inward = {}
-		_bar.hide_bar()
+		_bar.show_idle()
 
 
 ## Base points of a pop of `pimple` (before combo or the cut for mistakes).
@@ -603,47 +637,48 @@ func _base_points(pimple: Pimple) -> int:
 
 
 func _on_pimple_popped(clean: bool, pimple: Pimple) -> void:
-	# The bar goes away with the pop: the points rise from the pimple itself.
 	var anchor := pimple.global_position
+	if gripped() == pimple:
+		_bar.flash(true)
 	_clear_press(pimple)
+	_refill_wait = 0.0
 	SoundManager.play("pop")
 	var base := _base_points(pimple)
 	if pimple.kind == Pimple.Kind.BLACKHEAD:
 		# Flat points; the combo neither grows nor breaks.
-		score += base
-		_float_text_at(anchor, "Raus! +%d" % base, TEXT_GOOD)
+		_add_points(base)
+		_float_text_at(anchor, _points_text("Raus!", base), TEXT_GOOD)
 	elif clean:
 		var points := roundi(base * balancing.combo_multiplier(streak))
-		score += points
+		_add_points(points)
 		streak += 1
-		var text := "Boss erledigt! +%d" if pimple.kind == Pimple.Kind.BOSS else "Plopp! +%d"
-		_float_text_at(anchor, text % points, TEXT_GOOD)
+		var text := "Boss erledigt!" if pimple.kind == Pimple.Kind.BOSS else "Plopp!"
+		_float_text_at(anchor, _points_text(text, points), TEXT_GOOD)
 	else:
 		# After mistakes: a part of the points, no multiplier, the combo as it is.
 		var points := roundi(base * balancing.messy_points_factor)
-		score += points
-		_float_text_at(anchor, "Plopp +%d" % points, TEXT_BAD)
+		_add_points(points)
+		_float_text_at(anchor, _points_text("Plopp", points), TEXT_BAD)
 	_check_end()
 	_update_hud()
 
 
 ## A step done that did not pop it yet.
 func _on_pimple_step_done(_done: int, pimple: Pimple) -> void:
-	_float_text_at(_text_anchor(pimple), "Knack!", TEXT_GOOD, TEXT_TIME * 0.7)
+	_bar.flash(true)
+	_float_text(pimple, "Knack!", TEXT_GOOD, TEXT_TIME * 0.7)
 
 
-## A mistake, a step on an unripe pimple, or a blackhead not swiped. Thumbs keep
-## their grip (the step is repeated after going back to rest).
+## A mistake or a blackhead not swiped. Thumbs keep their grip (the step is
+## repeated after going back to rest).
 func _on_pimple_failed(reason: Pimple.FailReason, pimple: Pimple) -> void:
-	var anchor := _text_anchor(pimple)
 	if pimple.state != Pimple.State.PRESSING:
 		_clear_press(pimple)
+	else:
+		_bar.flash(false)
 	streak = 0
-	_float_text_at(anchor, FAIL_TEXTS[reason], TEXT_BAD)
+	_float_text(pimple, FAIL_TEXTS[reason], TEXT_BAD)
 	match reason:
-		Pimple.FailReason.UNRIPE:
-			SoundManager.play("ouch_small")
-			add_aua(balancing.aua_unripe)
 		Pimple.FailReason.NO_SWIPE:
 			SoundManager.play("ouch_small")
 			add_aua(balancing.aua_no_swipe)
@@ -659,11 +694,13 @@ func _on_pimple_failed(reason: Pimple.FailReason, pimple: Pimple) -> void:
 
 ## The mistake that crushed it: points off, big Aua, a sore spot stays.
 func _on_pimple_crushed(pimple: Pimple) -> void:
-	var anchor := pimple.global_position
+	if gripped() == pimple:
+		_bar.flash(false)
 	_clear_press(pimple)
-	score = maxi(score + balancing.points_crush, 0)
+	_refill_wait = 0.0
+	_add_points(balancing.points_crush)
 	streak = 0
-	_float_text_at(anchor, "Zerquetscht! %d" % balancing.points_crush, TEXT_BAD)
+	_float_text(pimple, _points_text("Zerquetscht!", balancing.points_crush), TEXT_BAD)
 	SoundManager.play("ouch_big")
 	add_aua(balancing.aua_crush)
 	_check_end()
@@ -672,9 +709,10 @@ func _on_pimple_crushed(pimple: Pimple) -> void:
 
 func _on_pimple_burst(pimple: Pimple) -> void:
 	_clear_press(pimple)
-	score = maxi(score + balancing.points_burst, 0)
+	_refill_wait = 0.0
+	_add_points(balancing.points_burst)
 	streak = 0
-	_float_text(pimple, "Geplatzt! %d" % balancing.points_burst, TEXT_BAD)
+	_float_text(pimple, _points_text("Geplatzt!", balancing.points_burst), TEXT_BAD)
 	SoundManager.play("pop")
 	SoundManager.play("ouch_small")
 	add_aua(balancing.aua_burst)
@@ -684,7 +722,7 @@ func _on_pimple_burst(pimple: Pimple) -> void:
 
 ## A finger went down on a sore spot: he screams and cries.
 func _touch_sore(spot: Pimple) -> void:
-	score = maxi(score + balancing.points_sore, 0)
+	_add_points(balancing.points_sore)
 	streak = 0
 	SoundManager.play("scream")
 	_float_text(spot, "AUAAA!", TEXT_BAD, TEXT_TIME * 1.4, SCREAM_SIZE)
@@ -694,52 +732,54 @@ func _touch_sore(spot: Pimple) -> void:
 	_update_hud()
 
 
-## Where texts about `pimple` start: above the bar while the thumbs hold it (the
-## thumbs cover the pimple), otherwise at the pimple.
-func _text_anchor(pimple: Pimple) -> Vector2:
-	if _bar.visible and _bar.pimple == pimple:
-		return _bar.text_anchor()
-	return pimple.global_position
-
-
+## A text about `pimple`, rising from it (also while the thumbs hold it: they are
+## left and right of it).
 func _float_text(
 	pimple: Pimple,
 	text: String,
 	color: Color,
 	duration: float = TEXT_TIME,
 	font_size: int = TEXT_SIZE
-) -> void:
-	_float_text_at(_text_anchor(pimple), text, color, duration, font_size)
+) -> Label:
+	return _float_text_at(pimple.global_position, text, color, duration, font_size)
 
 
-## A text that rises from just above `anchor` and fades, kept on the screen.
+## A text that rises from just above `anchor` and fades, kept on the screen and
+## out of the HUD and the bar. Hints (TEXT_HINT) sit on a small panel.
 func _float_text_at(
 	anchor: Vector2,
 	text: String,
 	color: Color,
 	duration: float = TEXT_TIME,
 	font_size: int = TEXT_SIZE
-) -> void:
+) -> Label:
 	var label := Label.new()
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	label.add_theme_color_override("font_outline_color", Color.WHITE)
 	label.add_theme_constant_override("outline_size", TEXT_OUTLINE)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if color == TEXT_HINT:
+		var panel := Style.panel(Color(Style.CREAM, 0.92), 24)
+		panel.set_content_margin_all(10)
+		panel.content_margin_left = 22
+		panel.content_margin_right = 22
+		label.add_theme_stylebox_override("normal", panel)
 	_effects.add_child(label)
-	label.text = _wrap(text, label.get_theme_font("font"), text_width())
+	label.text = _wrap(text, label.get_theme_font("font"), text_width() - 44.0)
 	label.size = label.get_minimum_size()
 	var start := anchor - Vector2(label.size.x / 2.0, label.size.y + 40.0)
 	start.x = clampf(start.x, TEXT_MARGIN, size.x - label.size.x - TEXT_MARGIN)
-	# Room to rise and stay on the screen.
-	start.y = maxf(start.y, TEXT_RISE + TEXT_MARGIN)
+	# The area of the HUD and the bar stays free of texts: rise less, or start lower.
+	var top := _bar.rect().end.y + TEXT_MARGIN
+	start.y = maxf(start.y, top + TEXT_MIN_RISE)
+	var rise := minf(TEXT_RISE, start.y - top)
 	label.position = start
 	var tween := label.create_tween().set_parallel()
-	tween.tween_property(label, "position:y", start.y - TEXT_RISE, duration).set_ease(
-		Tween.EASE_OUT
-	)
+	tween.tween_property(label, "position:y", start.y - rise, duration).set_ease(Tween.EASE_OUT)
 	tween.tween_property(label, "modulate:a", 0.0, duration).set_delay(duration * 0.4)
 	tween.chain().tween_callback(label.queue_free)
+	return label
 
 
 ## Widest a floating text may be: the screen width (at most the base width of

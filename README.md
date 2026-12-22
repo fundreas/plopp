@@ -39,39 +39,47 @@ werden getrennt behandelt („Emulate Touch From Mouse“ ist aus).
 
 ## Spielen
 
-„Spielen“ öffnet die Levelauswahl: **Gesicht → Rücken → Brust**. Gesicht ist von Anfang an
-offen, jedes weitere Level öffnet sich, sobald das Level davor mindestens einen Stern hat.
-Bestwerte und Sterne werden gespeichert (`user://save.json`, im Browser in IndexedDB).
+„Spielen“ zeigt beim ersten Mal das **Tutorial** (auf dem Gesicht, ohne Zeit, Punkte und
+Aua-Meter, „Überspringen“ geht immer), danach die Levelauswahl: **Gesicht → Rücken → Brust**.
+„So geht's“ im Hauptmenü zeigt das Tutorial jederzeit wieder. Gesicht ist von Anfang an offen,
+jedes weitere Level öffnet sich, sobald das Level davor mindestens einen Stern hat. Bestwerte,
+Sterne und „Tutorial gesehen“ werden gespeichert (`user://save.json`, im Browser in IndexedDB).
 
-Am Handy: **beide Daumen** links und rechts neben einen Pickel legen. Über dem Pickel erscheint
-die **Daumen-Leiste**: In der Mitte der Pickel, links die Hälfte für den linken Daumen, rechts die
-für den rechten. Jeder Schritt sagt an, welcher Daumen dran ist:
+Eine Runde beginnt mit **einem** Pickel. Neue kommen erst, wenn Platz ist (Gesicht höchstens 2
+gleichzeitig, Rücken und Brust 3, Mitesser und Boss zählen mit), und frühestens 3,5 s (Gesicht),
+3 s (Rücken) bzw. 2 s (Brust) nachdem zuletzt einer kam oder verschwand. Zeitlimit 120 s.
 
-- Die **leuchtende Hälfte** ist dran. Ihren Daumen bewegen, bis die Marke im **grünen** Feld steht,
-  und kurz (0,12 s) dort halten: „Knack!“, der Pickel schwillt an. Weiter bis ins **rote** Feld
-  ist zu fest.
-- Die **graue Hälfte** mit „STILL“ muss stillhalten. Bewegt sich dieser Daumen deutlich (30 Pixel,
-  etwa 3 mm), ist das der falsche Daumen.
-- Danach wird die Leiste **blau** und sagt „Zurück!“: Beide Daumen zurück an den Ausgangspunkt
-  (unter 15 Pixel), erst dann kommt der nächste Schritt.
-- Der letzte Schritt ist immer **„Beide!“**, dann ploppt er. Die Punkte unter der Leiste zeigen,
-  wie viele Schritte geschafft sind; die Kreuze daneben die Fehler (beim dritten ist er
-  zerquetscht).
-- Die ersten drei Pickel einer Runde sagen den Schritt zusätzlich als Wort an („Links!“,
-  „Rechts!“, „Beide!“).
+**Reife:** unreif = klein, blass, flach, ohne Pfeile (lässt sich nicht greifen: „Noch nicht
+reif!“, ohne Strafe); reif = größer, kräftige Farbe, Pfeile und Schritt-Punkte, ploppt beim
+Reifwerden kurz auf; überreif = gelblich, zittert, ein oranger Ring läuft ab, dann platzt er.
+
+Am Handy: **beide Daumen** links und rechts neben einen reifen Pickel legen. Er bekommt einen
+hellen Ring. Die **Daumen-Leiste** steht fest oben unter der Anzeige; ohne Griff sagt sie gedämpft
+„Zwei Daumen an einen reifen Pickel“. Mit Griff: in der Mitte der Pickel, an den Enden die
+Daumen „L“ und „R“, groß in der Mitte das Wort „Links!“, „Rechts!“, „Beide!“ oder „Zurück!“.
+
+- Der Daumen, der dran ist, leuchtet und wippt; seine Hälfte hat einen großen, laufenden Pfeil,
+  ein **grünes** Feld (pulsiert, bis die Marke drin ist, und füllt sich, solange sie dort bleibt)
+  und dahinter **Rot** (zu fest). Kurz (0,12 s) im Grün halten: „Knack!“, die Leiste blitzt grün.
+- Der andere Daumen ist grau mit Schloss, seine Hälfte sagt „still“. Bewegt er sich 45 Pixel
+  (etwa 4,5 mm), ist das der falsche Daumen.
+- Danach „Zurück!“ (blau): beide Daumen zurück an den Ausgangspunkt (unter 20 Pixel).
+- Der letzte Schritt ist immer „Beide!“, dann ploppt er. Punkte unten in der Leiste zählen die
+  Schritte, Pflaster die Fehler (beim dritten ist er zerquetscht); ein Fehler lässt die Leiste rot
+  blitzen und wackeln. Texte wie „Knack!“ oder „Zu fest!“ erscheinen am Pickel.
 
 **Quetsch-Pickel** (rund, weißer Kopf, gelbe Pfeile nach innen): Daumen zur Mitte schieben; dafür
-die Daumen mindestens 280 Pixel (etwa 3 cm) auseinander ansetzen, sonst kommt „Weiter außen
-ansetzen!“. **Zieh-Pickel** (flach, breit, lila, blaue Pfeile nach außen): Daumen nach außen
-ziehen. Im Gesicht braucht ein Pickel 2 Schritte, auf Rücken und Brust 3.
+die Daumen mindestens 240 Pixel (etwa 2,4 cm) auseinander ansetzen. Zu eng oder nur ein Daumen:
+zwei blasse Kreise zeigen, wo die Daumen hingehören. **Zieh-Pickel** (flach, breit, lila, blaue
+Pfeile nach außen): Daumen nach außen ziehen. Grün ist 35 bis 90 Pixel Weg (Boss 45 bis 85). Im
+Gesicht braucht ein Pickel 2 Schritte, auf Rücken und Brust 3.
 
 Fehler (zu fest, falscher Daumen) tun weh, brechen die Combo und machen den Pickel röter; der
 Schritt wird nach dem Zurückgehen wiederholt, geschaffte Schritte bleiben. Beim dritten Fehler
 ist er **zerquetscht** (−50) und hinterlässt eine **wunde Stelle** (roter Fleck mit Ring), die
 15 Sekunden bleibt: Wer dort einen Finger aufsetzt, bringt die Figur zum Schreien (−100, viel
 Aua). Ein Pickel, der von selbst platzt, hinterlässt auch eine. Wer die Daumen abhebt, verliert
-nichts. Unreife Pickel (klein, rot) tun bei jedem Schritt nur weh; überreife (groß, gelb) platzen
-bald von selbst.
+nichts.
 
 Punkte: Plopp ohne Fehler 100 × Combo (Combo +0,5 je fehlerfreiem Plopp, bis ×4), mit Fehlern
 die Hälfte ohne Combo. Wird das Aua-Meter voll, flüchtet die Figur, und die Runde gibt keine
@@ -84,11 +92,12 @@ Pickeltypen:
   Landet ein Daumen beim Greifen auf einem Mitesser und der zweite bildet einen Griff um den
   Nachbarpickel, gilt der Griff, ohne Strafe.
 - **Tiefer Brocken** (größer, dunkler): 2 Quetsch-Schritte, dann 2 Zieh-Schritte; 200 Punkte.
+  Beim ersten Auftauchen: „Erst quetschen, dann ziehen!“.
 - **Boss** (riesig, böse Augenbrauen): einer pro Level, kommt als letzter. 3 Quetsch-, dann
   3 Zieh-Schritte mit engerem grünen Feld; wird nie zerquetscht; 500 Punkte.
 
 Mit der Maus: ein Klick auf einen Pickel zeigt „Zwei Daumen am Handy!“ (ohne Strafe), Mitesser
-lassen sich wegwischen.
+lassen sich wegwischen. Im Tutorial zeigt jeder Schritt „Weiter“.
 
 Regionen: Am **Rücken** zuckt die Figur alle 8 bis 12 Sekunden kurz zur Seite, die Pickel
 wandern mit. Auf der **Brust** reifen die Pickel schneller.
@@ -98,9 +107,10 @@ wandern mit. Auf der **Brust** reifen die Pickel schneller.
   [`assets/README.md`](assets/README.md).
 - Alle Spielwerte (Griff, Daumen-Abstände und grüne Zonen, Schrittfolgen von tiefem Brocken und
   Boss, Reifezeiten, Aua, Punkte, Fehler, wunde Stellen, Mitesser, Flecken) stehen in
-  `data/balancing.tres`, die Level-Werte (Pickel je Typ, Schritte je Pickel, Reifefaktor, Zuckeln, Zonen, Zeit,
-  Sterne-Schwellen) in `data/levels/face.tres`, `back.tres`, `chest.tres`. Die Reihenfolge der
-  Level steht in `data/levels/levels.tres`.
+  `data/balancing.tres`, die Level-Werte (Pickel je Typ, Schritte je Pickel, Reifefaktor,
+  Zuckeln, Zonen, höchstens gleichzeitig, Nachschub-Pause, Zeit, Sterne-Schwellen) in
+  `data/levels/face.tres`, `back.tres`, `chest.tres`. Die Reihenfolge der Level steht in
+  `data/levels/levels.tres`.
 
 ## Web-Export per Kommandozeile
 
@@ -126,8 +136,17 @@ python3 -m http.server 8000
 Dann im Browser <http://localhost:8000> öffnen. Die Datei `index.html` direkt per Doppelklick
 (`file://`) zu öffnen funktioniert nicht, es braucht einen Server.
 
-Zum Testen am Handy im selben WLAN: `python3 -m http.server 8000 --bind 0.0.0.0` und am Handy
-`http://<IP-des-Rechners>:8000` aufrufen.
+Zum Testen am Handy im selben WLAN:
+
+```sh
+tools/serve_phone.sh        # Port 8000, oder: tools/serve_phone.sh 8080
+```
+
+Das Skript exportiert neu, passt **nur** `build/web/index.html` für reines http an (ohne https
+ist der Browser kein „Secure Context“: der Eintrag wird aus der Liste fehlender Funktionen
+genommen, und die Engine startet mit `--audio-driver Dummy`, also ohne Ton), zeigt die
+LAN-Adresse (`http://<IP>:8000`) und startet den Server. Findet es die Stellen in der Datei nicht,
+bricht es mit einer Meldung ab. Export-Preset und GitHub-Pages-Build bleiben unverändert.
 
 ## Prüfungen
 
@@ -144,9 +163,10 @@ laufen ohne Test-Framework headless: `tests/test_pimples.gd` (Schrittfolgen, Ver
 grüne und rote Zone, Zurückgehen, Fehler, Zerquetschen, Reifen, Pickeltypen, wunde Stellen,
 Flecken), `tests/test_game.gd` (Punkte, Combo, Aua, Fehler, wunde Stellen, Spawnen, Abstände,
 Levelende, Level und Regionen), `tests/test_thumbs.gd` (Griff mit zwei Daumen, Daumenweg,
-Leiste, Mitesser unter dem Daumen, Wischen, Maus) und `tests/test_flow.gd`
-(Speichern, Freischalten, echte Touch- und Maus-Ereignisse, Ablauf Menü → Levelauswahl → Spiel →
-Ergebnis → Weiter/Menü). Die Tests schreiben nie in den
+Leiste, Zielkreise, Mitesser unter dem Daumen, Wischen, Maus), `tests/test_flow.gd`
+(Speichern, Freischalten, echte Touch- und Maus-Ereignisse, Ablauf Menü → Tutorial/Levelauswahl →
+Spiel → Ergebnis → Weiter/Menü) und `tests/test_tutorial.gd` (Tutorial-Schritte, Überspringen,
+Maus-„Weiter“, ganzes Tutorial mit echten Touch-Ereignissen). Die Tests schreiben nie in den
 echten Spielstand, sondern in `user://test_save.json` und löschen ihn danach.
 
 Screenshots der wichtigsten Zustände (braucht ein echtes Fenster, z. B. Wayland/X11):
