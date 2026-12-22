@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800" viewBox="0 0 600 800">
+  <!-- arms -->
+  <path d="M 70 360 Q 20 420 28 560 Q 32 690 60 790 L 118 790 Q 100 640 112 470 Z"
+        fill="#f4c7a1" stroke="#4a2c1d" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M 530 360 Q 580 420 572 560 Q 568 690 540 790 L 482 790 Q 500 640 488 470 Z"
+        fill="#f4c7a1" stroke="#4a2c1d" stroke-width="6" stroke-linejoin="round"/>
+  <!-- torso -->
+  <path d="M 252 232 L 252 290 Q 140 302 92 340 Q 62 370 80 450 Q 100 550 112 630 L 118 800
+           L 482 800 L 488 630 Q 500 550 520 450 Q 538 370 508 340 Q 460 302 348 290 L 348 232 Z"
+        fill="#f4c7a1" stroke="#4a2c1d" stroke-width="6" stroke-linejoin="round"/>
+  <!-- collarbones, chest, belly button -->
+  <path d="M 150 340 Q 220 330 280 350 M 450 340 Q 380 330 320 350" fill="none" stroke="#c9906b" stroke-width="5" stroke-linecap="round"/>
+  <path d="M 130 500 Q 210 545 290 505 M 470 500 Q 390 545 310 505" fill="none" stroke="#c9906b" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="205" cy="492" r="9" fill="#e09a8a"/>
+  <circle cx="395" cy="492" r="9" fill="#e09a8a"/>
+  <path d="M 292 720 Q 300 732 308 720" fill="none" stroke="#c9906b" stroke-width="5" stroke-linecap="round"/>
+  <!-- trousers waistband -->
+  <path d="M 116 760 Q 300 778 484 760 L 484 800 L 116 800 Z" fill="#3d5a80" stroke="#4a2c1d" stroke-width="6"/>
+  <!-- head -->
+  <ellipse cx="185" cy="140" rx="20" ry="32" fill="#f4c7a1" stroke="#4a2c1d" stroke-width="5"/>
+  <ellipse cx="415" cy="140" rx="20" ry="32" fill="#f4c7a1" stroke="#4a2c1d" stroke-width="5"/>
+  <ellipse cx="300" cy="140" rx="112" ry="122" fill="#f4c7a1" stroke="#4a2c1d" stroke-width="6"/>
+  <path d="M 190 110 C 178 40 240 14 300 18 C 362 14 424 40 410 110 C 396 80 372 68 350 66
+           C 336 80 316 80 300 66 C 284 80 262 80 248 66 C 226 68 204 80 190 110 Z"
+        fill="#6b3e26" stroke="#4a2c1d" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M 300 132 Q 286 166 298 176 Q 308 182 316 174" fill="none" stroke="#4a2c1d" stroke-width="5" stroke-linecap="round"/>
+  <!-- squeezed eyes, clenched teeth, sweat -->
+  <path d="M 226 92 L 272 108 M 374 92 L 328 108" fill="none" stroke="#4a2c1d" stroke-width="7" stroke-linecap="round"/>
+  <path d="M 234 116 L 268 130 L 234 144 M 366 116 L 332 130 L 366 144" fill="none" stroke="#4a2c1d" stroke-width="6"
+        stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="258" y="194" width="84" height="28" rx="9" fill="#ffffff" stroke="#4a2c1d" stroke-width="5"/>
+  <path d="M 258 208 L 342 208 M 286 194 L 286 222 M 314 194 L 314 222" stroke="#4a2c1d" stroke-width="3"/>
+  <path d="M 440 60 Q 460 94 440 106 Q 420 94 440 60 Z" fill="#8fd3ff" stroke="#4a2c1d" stroke-width="4"/>
+  <path d="M 60 290 L 90 310 M 48 330 L 84 336 M 540 290 L 510 310 M 552 330 L 516 336"
+        stroke="#4a2c1d" stroke-width="6" stroke-linecap="round"/>
+</svg>

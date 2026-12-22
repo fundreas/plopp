@@ -4,29 +4,39 @@ Alle Bilder und Sounds in diesem Ordner lassen sich ersetzen, ohne Code zu ände
 **demselben Namen** überschreiben, Godot importiert sie beim nächsten Öffnen (oder bei
 `godot --headless --import`) neu.
 
-## Gesicht (`character/`)
+## Figur (`character/`)
 
-| Datei | Wann sichtbar |
+Jede Körperregion (jedes Level) hat drei Bilder nach demselben Schema `<region>_neutral`,
+`<region>_twitch`, `<region>_cry`:
+
+| Region (Level) | Leveldatei | Bilder |
+|---|---|---|
+| Gesicht | `data/levels/face.tres` | `face_neutral.svg`, `face_twitch.svg`, `face_cry.svg` |
+| Rücken | `data/levels/back.tres` | `back_neutral.svg`, `back_twitch.svg`, `back_cry.svg` |
+| Brust | `data/levels/chest.tres` | `chest_neutral.svg`, `chest_twitch.svg`, `chest_cry.svg` |
+
+| Bild | Wann sichtbar |
 |---|---|
-| `face_neutral.svg` | Aua-Meter unter 35 |
-| `face_twitch.svg` | Aua-Meter ab 35 (zusammengekniffene Augen) |
-| `face_cry.svg` | Aua-Meter ab 70 (jammert, offener Mund) |
+| `*_neutral` | Aua-Meter unter 35 |
+| `*_twitch` | Aua-Meter ab 35 (Gesicht: zusammengekniffene Augen; Rücken: rote Ohren, Schweiß) |
+| `*_cry` | Aua-Meter ab 70 (jammert; Rücken: Tränen fliegen, Zittern) |
 
-- **Format:** SVG oder PNG. Für PNG die Datei z. B. `face_neutral.png` nennen und in
-  `data/levels/face.tres` den Pfad anpassen (im Godot-Inspektor: Datei anklicken, bei
-  *Face Neutral* usw. das neue Bild hineinziehen). Bei SVG genügt das Überschreiben.
+- **Format:** SVG oder PNG. Für PNG die Datei z. B. `face_neutral.png` nennen und in der
+  Leveldatei den Pfad anpassen (im Godot-Inspektor: Leveldatei anklicken, bei
+  *Image Neutral*, *Image Twitch*, *Image Cry* das neue Bild hineinziehen). Bei SVG genügt das
+  Überschreiben.
 - **Seitenverhältnis:** 3:4 Hochformat (z. B. 600 × 800 oder 1200 × 1600 Pixel). Alle drei
-  Bilder müssen exakt dasselbe Seitenverhältnis haben, sonst verrutschen die Pickel beim
-  Ausdruckswechsel.
+  Bilder einer Region müssen exakt dasselbe Seitenverhältnis und dieselbe Lage der Figur haben,
+  sonst verrutschen die Pickel beim Ausdruckswechsel.
 - **Größe:** Das Bild wird im Spiel auf 696 × 928 Pixel (Basisauflösung) eingepasst. Mehr als
   ca. 1200 × 1600 Pixel bringt nichts und macht den Web-Build nur langsamer.
-- **Hintergrund:** transparent. Das Gesicht sollte das Bild gut ausfüllen.
+- **Hintergrund:** transparent. Die Figur sollte das Bild gut ausfüllen.
 - Die Bilder werden verlustfrei importiert (keine VRAM-Kompression). Bitte so lassen.
 
 ## Spawn-Zonen anpassen
 
-Pickel erscheinen nur in den Spawn-Zonen. Die Zonen stehen in `data/levels/face.tres` unter
-`spawn_zones` als Rechtecke in **normalisierten Koordinaten**: `Rect2(x, y, breite, höhe)`, alle
+Pickel erscheinen nur in den Spawn-Zonen. Jede Region hat eigene Zonen, sie stehen in der
+Leveldatei (`data/levels/face.tres`, `back.tres`, `chest.tres`) unter `spawn_zones` als Rechtecke in **normalisierten Koordinaten**: `Rect2(x, y, breite, höhe)`, alle
 Werte zwischen 0 und 1, relativ zum Bild. `Rect2(0.33, 0.29, 0.34, 0.055)` heißt: beginnt bei
 33 % der Bildbreite und 29 % der Bildhöhe, ist 34 % der Breite breit und 5,5 % der Höhe hoch.
 
@@ -34,20 +44,35 @@ So geht es nach einem Bildtausch:
 
 1. Spiel starten (F5) und **Taste `D`** drücken: Die Zonen erscheinen halbtransparent mit Namen
    über dem Gesicht, dazu ein weißer Rahmen um die Bildfläche.
-2. Liegt eine Zone daneben (z. B. auf den Haaren statt auf der Stirn), in `face.tres` die Werte
-   dieser Zone ändern. Im Godot-Inspektor: `face.tres` öffnen, *Spawn Zones* aufklappen.
+2. Liegt eine Zone daneben (z. B. auf den Haaren statt auf der Stirn), in der Leveldatei die
+   Werte dieser Zone ändern. Im Godot-Inspektor: Leveldatei öffnen, *Spawn Zones* aufklappen.
 3. Spiel neu starten, mit `D` prüfen.
 
 Zonen dürfen umbenannt, gelöscht oder ergänzt werden; die Namen sind nur für das Overlay. Große
 Zonen bekommen anteilig mehr Pickel. `min_pimple_distance` (Anteil der Bildbreite) ist der
-Mindestabstand zwischen zwei Pickeln.
+Mindestabstand zwischen zwei Pickeln; 0,19 entspricht 132 Pixeln, damit sich die Tippflächen
+(Radius 64 Pixel) nicht überlappen. Der Boss hält mehr Abstand (Tippfläche Radius 100 Pixel).
+Werden Zonen nach einem Bildtausch sehr klein, prüft `tools/checks.sh` das (Test „touch areas
+never overlap“); dann die Zonen größer machen, nicht den Abstand verringern.
 
 Wer das Overlay dauerhaft sehen will: in `data/balancing.tres` `debug_overlay = true` setzen.
 
 ## Pickel (`pimples/`) und UI (`ui/`)
 
-Pickel, Druckring und Partikel werden per Code gezeichnet, `pimples/` ist deshalb leer.
+Pickel (auch Mitesser, tiefer Brocken und Boss), Druckring und Partikel werden per Code
+gezeichnet, `pimples/` ist deshalb leer.
 `ui/theme.tres` ist das Theme für Schriftgröße, Textfarbe und Buttons.
+
+## Neues Level
+
+1. Drei Bilder `<region>_neutral`, `_twitch`, `_cry` (3:4) nach `character/` legen.
+2. In Godot eine Leveldatei kopieren (z. B. `data/levels/chest.tres` → `data/levels/arm.tres`),
+   darin `id` (eindeutig, für den Spielstand), `title`, die drei Bilder, Anzahl je Pickeltyp,
+   Reifefaktor, Zuckeln, Zonen, Zeit und Sterne-Schwellen anpassen.
+3. In `data/levels/levels.tres` die neue Datei hinten an die Liste *Levels* hängen.
+
+Kein Code nötig. Das neue Level erscheint in der Levelauswahl und wird freigeschaltet, sobald
+das Level davor mindestens einen Stern hat.
 
 ## Sounds (`sounds/`)
 
@@ -55,8 +80,8 @@ Der `SoundManager` spielt diese Namen ab:
 
 | Name | Wann |
 |---|---|
-| `pop` | ein Pickel ploppt oder platzt |
-| `ouch_small` | zu schwach, unreif gedrückt, Pickel selbst geplatzt |
+| `pop` | ein Pickel ploppt oder platzt, ein Mitesser ist raus, ein Treffer auf tiefen Brocken oder Boss |
+| `ouch_small` | zu schwach, unreif gedrückt, Mitesser nicht gewischt, Pickel selbst geplatzt |
 | `ouch_big` | zu fest gedrückt |
 | `fail` | Level ohne Stern beendet oder Figur geflüchtet |
 | `win` | Level mit mindestens einem Stern geschafft |

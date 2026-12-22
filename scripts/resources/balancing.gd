@@ -45,17 +45,53 @@ enum Outcome { TOO_WEAK, PERFECT, TOO_HARD }
 @export var combo_step: float = 0.5
 @export var combo_max: float = 4.0
 
+@export_group("Blackhead")
+## A blackhead is swiped out: touch it and move the finger at least this far (px)...
+@export var blackhead_swipe_distance: float = 90.0
+## ...within this many seconds. Held longer, or released without a swipe, it hurts.
+@export var blackhead_swipe_time: float = 0.6
+## Flat points for a swiped blackhead (no multiplier, the combo stays as it is).
+@export var points_blackhead: int = 75
+@export var aua_no_swipe: float = 5.0
+
+@export_group("Deep one")
+## Perfect presses in a row a deep one needs before it pops.
+@export var deep_presses: int = 2
+## Points (times multiplier) for a perfect press that does not pop it yet.
+@export var points_deep_hit: int = 50
+## Points (times multiplier) for the perfect press that pops it.
+@export var points_deep_pop: int = 200
+
+@export_group("Boss")
+## Perfect zone per boss phase: lowest and highest perfect pressure (both inclusive),
+## one entry per phase. One perfect press clears a phase. Both lists need the same
+## length; it is the number of phases. (Doubles, not Vector2: a float32 0.6 would
+## be 0.6000000238 and judge a release at exactly 0.6 too weak.)
+@export var boss_perfect_min: PackedFloat64Array = PackedFloat64Array([0.60, 0.65, 0.70])
+@export var boss_perfect_max: PackedFloat64Array = PackedFloat64Array([0.85, 0.83, 0.80])
+## Points (times multiplier) for every cleared phase, the last one included.
+@export var points_boss_phase: int = 150
+
 @export_group("Debug")
 ## Shows the spawn zones over the face from the start (key D toggles it).
 @export var debug_overlay: bool = false
 
 
 func judge(pressure: float) -> Outcome:
-	if pressure < perfect_min:
+	return judge_in(pressure, perfect_min, perfect_max)
+
+
+## Judges `pressure` against a perfect zone from `zone_min` to `zone_max` (inclusive).
+func judge_in(pressure: float, zone_min: float, zone_max: float) -> Outcome:
+	if pressure < zone_min:
 		return Outcome.TOO_WEAK
-	if pressure <= perfect_max:
+	if pressure <= zone_max:
 		return Outcome.PERFECT
 	return Outcome.TOO_HARD
+
+
+func boss_phases() -> int:
+	return mini(boss_perfect_min.size(), boss_perfect_max.size())
 
 
 ## Multiplier for a perfect pop that follows `streak` perfect pops in a row.

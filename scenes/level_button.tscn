@@ -1,0 +1,75 @@
+[gd_scene format=3 uid="uid://c7n2b5t8w3lq"]
+
+[ext_resource type="Script" uid="uid://cu6ew2i7k7qlh" path="res://scripts/level_button.gd" id="1_button"]
+[ext_resource type="Script" uid="uid://dj1uvay2ink10" path="res://scripts/stars_view.gd" id="2_stars"]
+
+[node name="LevelButton" type="Button"]
+custom_minimum_size = Vector2(640, 190)
+script = ExtResource("1_button")
+
+[node name="NameLabel" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 9
+anchor_bottom = 1.0
+offset_left = 40.0
+offset_right = 330.0
+offset_bottom = -8.0
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.29, 0.17, 0.11, 1)
+theme_override_constants/outline_size = 10
+theme_override_font_sizes/font_size = 58
+text = "Gesicht"
+vertical_alignment = 1
+
+[node name="Stars" type="Control" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -270.0
+offset_top = 30.0
+offset_right = -30.0
+offset_bottom = 100.0
+grow_horizontal = 0
+mouse_filter = 2
+script = ExtResource("2_stars")
+star_radius = 32.0
+gap = 74.0
+
+[node name="BestLabel" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -320.0
+offset_top = 104.0
+offset_right = -30.0
+offset_bottom = 150.0
+grow_horizontal = 0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.29, 0.17, 0.11, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 32
+text = "Bestwert 0"
+horizontal_alignment = 2
+
+[node name="Lock" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 6
+anchor_left = 1.0
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_left = -170.0
+offset_top = -60.0
+offset_right = -50.0
+offset_bottom = 50.0
+grow_horizontal = 0
+grow_vertical = 2
+mouse_filter = 2

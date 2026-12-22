@@ -1,8 +1,9 @@
 class_name Character
 extends Control
-## The face: shows the mood for the Aua level, shakes on pain and holds the
-## pimples. Positions use normalized image coordinates (0 to 1), so a new image
-## with the same aspect ratio needs no code change (PLAN.md 5.2).
+## The figure (face, back or chest): shows the mood for the Aua level, shakes on
+## pain, twitches sideways on levels that want it, and holds the pimples. Positions
+## use normalized image coordinates (0 to 1), so a new image with the same aspect
+## ratio needs no code change (PLAN.md 5.2).
 
 enum Mood { NEUTRAL, TWITCH, CRY }
 
@@ -19,9 +20,19 @@ const ZONE_COLORS: Array[Color] = [
 var mood: Mood = Mood.NEUTRAL
 var debug_overlay_visible: bool = false
 
+## Current sideways offset of a twitch (the pimples move with it).
+var twitch_offset: Vector2 = Vector2.ZERO
+
 var _level: LevelData
 var _balancing: Balancing
+var _rng: RandomNumberGenerator
 var _shake_tween: Tween
+var _shake_offset: Vector2 = Vector2.ZERO
+## Seconds until the next twitch starts.
+var _twitch_wait: float = 0.0
+## Seconds into the current twitch, negative while there is none.
+var _twitch_time: float = -1.0
+var _twitch_direction: float = 1.0
 
 @onready var _rig: Control = %Rig
 @onready var _face: TextureRect = %Face
@@ -33,12 +44,55 @@ func _ready() -> void:
 	_overlay.draw.connect(_draw_overlay)
 
 
-func setup(level: LevelData, balancing: Balancing) -> void:
+func setup(level: LevelData, balancing: Balancing, rng: RandomNumberGenerator) -> void:
 	_level = level
 	_balancing = balancing
-	_face.texture = level.face_neutral
+	_rng = rng
+	_face.texture = level.image_neutral
 	mood = Mood.NEUTRAL
+	twitch_offset = Vector2.ZERO
+	_twitch_time = -1.0
+	if has_twitch():
+		_twitch_wait = _rng.randf_range(level.twitch_interval_min, level.twitch_interval_max)
+	_update_rig()
 	set_debug_overlay(balancing.debug_overlay)
+
+
+func has_twitch() -> bool:
+	return _level.twitch_interval_max > 0.0
+
+
+func is_twitching() -> bool:
+	return _twitch_time >= 0.0
+
+
+## Seconds until the next twitch starts (0 while one is running, INF without twitches).
+func next_twitch_in() -> float:
+	if not has_twitch():
+		return INF
+	return 0.0 if is_twitching() else _twitch_wait
+
+
+## Moves the twitch forward. The game calls this from its advance().
+func advance(delta: float) -> void:
+	if not has_twitch():
+		return
+	if is_twitching():
+		_twitch_time += delta
+		if _twitch_time >= _level.twitch_duration:
+			_twitch_time = -1.0
+			twitch_offset = Vector2.ZERO
+			_twitch_wait = _rng.randf_range(_level.twitch_interval_min, _level.twitch_interval_max)
+		else:
+			# Out and back in one smooth arc.
+			var arc := sin(PI * _twitch_time / _level.twitch_duration)
+			twitch_offset = Vector2(_twitch_direction * _level.twitch_distance * arc, 0)
+	else:
+		_twitch_wait -= delta
+		if _twitch_wait <= 0.0:
+			_twitch_time = 0.0
+			_twitch_direction = -1.0 if _rng.randf() < 0.5 else 1.0
+	_update_rig()
 
 
 func pimple_layer() -> Node2D:
@@ -70,11 +124,11 @@ func set_aua(aua: float) -> void:
 	mood = wanted
 	match mood:
 		Mood.NEUTRAL:
-			_face.texture = _level.face_neutral
+			_face.texture = _level.image_neutral
 		Mood.TWITCH:
-			_face.texture = _level.face_twitch
+			_face.texture = _level.image_twitch
 		Mood.CRY:
-			_face.texture = _level.face_cry
+			_face.texture = _level.image_cry
 
 
 func shake() -> void:
@@ -82,11 +136,24 @@ func shake() -> void:
 		_shake_tween.kill()
 	_shake_tween = create_tween()
 	var steps := 5
+	var step_time := SHAKE_TIME / (steps + 1)
+	var from := _shake_offset
 	for i in steps:
 		var strength := SHAKE_STRENGTH * (1.0 - float(i) / steps)
 		var offset := Vector2(randf_range(-1, 1), randf_range(-0.5, 0.5)) * strength
-		_shake_tween.tween_property(_rig, "position", offset, SHAKE_TIME / (steps + 1))
-	_shake_tween.tween_property(_rig, "position", Vector2.ZERO, SHAKE_TIME / (steps + 1))
+		_shake_tween.tween_method(_set_shake_offset, from, offset, step_time)
+		from = offset
+	_shake_tween.tween_method(_set_shake_offset, from, Vector2.ZERO, step_time)
+
+
+func _set_shake_offset(offset: Vector2) -> void:
+	_shake_offset = offset
+	_update_rig()
+
+
+## Shake and twitch both move the rig (image and pimples) and add up.
+func _update_rig() -> void:
+	_rig.position = _shake_offset + twitch_offset
 
 
 func toggle_debug_overlay() -> void:

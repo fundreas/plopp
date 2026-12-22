@@ -1,22 +1,40 @@
 class_name LevelData
 extends Resource
-## One level (PLAN.md section 6). A new level is a new .tres file, not new code.
+## One level (PLAN.md section 6). A new level is a new .tres file plus one entry in
+## data/levels/levels.tres, not new code.
 
+## Key for the save file. Keep it when the title changes, or the best values are lost.
+@export var id: String = ""
 @export var title: String = ""
 
 @export_group("Character")
-## Expression images. All of them need the same aspect ratio (3:4 portrait).
-@export var face_neutral: Texture2D
-@export var face_twitch: Texture2D
-@export var face_cry: Texture2D
+## Images for the three reactions. All of them need the same aspect ratio (3:4 portrait).
+@export var image_neutral: Texture2D
+@export var image_twitch: Texture2D
+@export var image_cry: Texture2D
+## The figure jerks sideways every twitch_interval_min to _max seconds (0: never),
+## twitch_distance px and back within twitch_duration seconds. Pimples move with it.
+@export var twitch_interval_min: float = 0.0
+@export var twitch_interval_max: float = 0.0
+@export var twitch_distance: float = 40.0
+@export var twitch_duration: float = 0.6
+
+@export_group("Pimples")
+@export var normal_count: int = 10
+@export var blackhead_count: int = 0
+@export var deep_count: int = 0
+## Bosses spawn after every other pimple of the level.
+@export var boss_count: int = 1
+## Multiplies the ripening stage times (unripe, ripe, overripe). Below 1 ripens faster.
+@export var ripen_time_factor: float = 1.0
 
 @export_group("Spawning")
 ## Spawn zones in normalized image coordinates (0 to 1, relative to the image),
 ## keyed by the name the debug overlay shows.
 @export var spawn_zones: Dictionary[String, Rect2] = {}
-## Minimum distance between pimples, as a fraction of the image width.
-@export var min_pimple_distance: float = 0.12
-@export var pimple_total: int = 10
+## Minimum distance between pimples, as a fraction of the image width. The boss
+## keeps more distance, as its touch area is bigger.
+@export var min_pimple_distance: float = 0.19
 @export var pimples_at_start: int = 3
 ## Seconds between two spawns after the start.
 @export var spawn_interval: float = 6.0
@@ -24,9 +42,33 @@ extends Resource
 
 @export_group("Rules")
 ## Seconds until the level ends.
-@export var time_limit: float = 75.0
+@export var time_limit: float = 90.0
 ## Points needed for 1, 2 and 3 stars.
 @export var star_thresholds: PackedInt32Array = PackedInt32Array([800, 1500, 2200])
+
+
+func pimple_total() -> int:
+	return normal_count + blackhead_count + deep_count + boss_count
+
+
+## The kinds in spawn order: everything but the boss shuffled, the boss last.
+func spawn_order(rng: RandomNumberGenerator) -> Array[Pimple.Kind]:
+	var order: Array[Pimple.Kind] = []
+	for i in normal_count:
+		order.append(Pimple.Kind.NORMAL)
+	for i in blackhead_count:
+		order.append(Pimple.Kind.BLACKHEAD)
+	for i in deep_count:
+		order.append(Pimple.Kind.DEEP)
+	# Fisher-Yates with the game's generator, so a seed gives the same round.
+	for i in range(order.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var swap := order[i]
+		order[i] = order[j]
+		order[j] = swap
+	for i in boss_count:
+		order.append(Pimple.Kind.BOSS)
+	return order
 
 
 func stars_for(score: int) -> int:

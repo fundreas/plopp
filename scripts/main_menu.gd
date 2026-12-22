@@ -1,6 +1,6 @@
 extends Control
-## Main menu: title and the "Spielen" button. The button press is also the first
-## user interaction the browser needs before it allows audio.
+## Main menu: title and the "Spielen" button, which opens the level select. The
+## button press is also the first user interaction the browser needs for audio.
 
 @onready var _play_button: Button = %PlayButton
 
@@ -10,4 +10,4 @@ func _ready() -> void:
 
 
 func _on_play_pressed() -> void:
-	GameState.start_game()
+	GameState.go_to_level_select()

@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="LevelData" format=3 uid="uid://c4b7k2r5x1aw"]
+
+[ext_resource type="Script" uid="uid://b4w7v2bi5058v" path="res://scripts/resources/level_data.gd" id="1_level"]
+[ext_resource type="Texture2D" uid="uid://dwinxmf1hobn5" path="res://assets/character/back_neutral.svg" id="2_neutral"]
+[ext_resource type="Texture2D" uid="uid://bkwyl84ic4rj0" path="res://assets/character/back_twitch.svg" id="3_twitch"]
+[ext_resource type="Texture2D" uid="uid://cdhlt43tx1yle" path="res://assets/character/back_cry.svg" id="4_cry"]
+
+[resource]
+script = ExtResource("1_level")
+id = "back"
+title = "Rücken"
+image_neutral = ExtResource("2_neutral")
+image_twitch = ExtResource("3_twitch")
+image_cry = ExtResource("4_cry")
+twitch_interval_min = 8.0
+twitch_interval_max = 12.0
+twitch_distance = 40.0
+twitch_duration = 0.6
+normal_count = 9
+blackhead_count = 3
+deep_count = 2
+boss_count = 1
+ripen_time_factor = 1.0
+spawn_zones = Dictionary[String, Rect2]({
+"Schultern": Rect2(0.22, 0.42, 0.56, 0.05),
+"Linkes Schulterblatt": Rect2(0.2, 0.49, 0.22, 0.15),
+"Rechtes Schulterblatt": Rect2(0.58, 0.49, 0.22, 0.15),
+"Unterer Rücken": Rect2(0.22, 0.7, 0.56, 0.21)
+})
+min_pimple_distance = 0.19
+pimples_at_start = 3
+spawn_interval = 4.8
+max_pimples_on_screen = 4
+time_limit = 90.0
+star_thresholds = PackedInt32Array(1700, 3450, 5150)

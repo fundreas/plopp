@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="LevelData" format=3 uid="uid://d8m3c6q2t5bn"]
+
+[ext_resource type="Script" uid="uid://b4w7v2bi5058v" path="res://scripts/resources/level_data.gd" id="1_level"]
+[ext_resource type="Texture2D" uid="uid://cemc15wmi5cn" path="res://assets/character/chest_neutral.svg" id="2_neutral"]
+[ext_resource type="Texture2D" uid="uid://cqmfugfx7sh6v" path="res://assets/character/chest_twitch.svg" id="3_twitch"]
+[ext_resource type="Texture2D" uid="uid://lj071enfoqf0" path="res://assets/character/chest_cry.svg" id="4_cry"]
+
+[resource]
+script = ExtResource("1_level")
+id = "chest"
+title = "Brust"
+image_neutral = ExtResource("2_neutral")
+image_twitch = ExtResource("3_twitch")
+image_cry = ExtResource("4_cry")
+normal_count = 9
+blackhead_count = 3
+deep_count = 3
+boss_count = 1
+ripen_time_factor = 0.75
+spawn_zones = Dictionary[String, Rect2]({
+"Oberbrust": Rect2(0.24, 0.44, 0.52, 0.07),
+"Linke Brust": Rect2(0.18, 0.53, 0.25, 0.12),
+"Rechte Brust": Rect2(0.57, 0.53, 0.25, 0.12),
+"Bauch": Rect2(0.22, 0.7, 0.56, 0.21)
+})
+min_pimple_distance = 0.19
+pimples_at_start = 3
+spawn_interval = 4.5
+max_pimples_on_screen = 4
+time_limit = 90.0
+star_thresholds = PackedInt32Array(2000, 4000, 5950)

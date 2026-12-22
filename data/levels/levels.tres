@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="LevelList" format=3 uid="uid://b6l2v8n4q1cz"]
+
+[ext_resource type="Script" uid="uid://b8688oifom78o" path="res://scripts/resources/level_list.gd" id="1_list"]
+[ext_resource type="Script" uid="uid://b4w7v2bi5058v" path="res://scripts/resources/level_data.gd" id="1_level"]
+[ext_resource type="Resource" uid="uid://duq3k4ay0hbx5" path="res://data/levels/face.tres" id="2_face"]
+[ext_resource type="Resource" uid="uid://c4b7k2r5x1aw" path="res://data/levels/back.tres" id="3_back"]
+[ext_resource type="Resource" uid="uid://d8m3c6q2t5bn" path="res://data/levels/chest.tres" id="4_chest"]
+
+[resource]
+script = ExtResource("1_list")
+levels = Array[ExtResource("1_level")]([ExtResource("2_face"), ExtResource("3_back"), ExtResource("4_chest")])

@@ -37,15 +37,34 @@ Touch behandelt.
 
 ## Spielen
 
-Pickel antippen und **gedrückt halten**: Der Druckring füllt sich. Im **grünen** Bereich loslassen
-gibt einen perfekten Plopp (100 Punkte × Combo), zu früh ist zu schwach, im roten Bereich zu fest.
-Unreife Pickel (klein, rot) tun nur weh; überreife (groß, gelb) platzen bald von selbst. Wird das
-Aua-Meter voll, flüchtet die Figur.
+„Spielen“ öffnet die Levelauswahl: **Gesicht → Rücken → Brust**. Gesicht ist von Anfang an
+offen, jedes weitere Level öffnet sich, sobald das Level davor mindestens einen Stern hat.
+Bestwerte und Sterne werden gespeichert (`user://save.json`, im Browser in IndexedDB).
 
-- **Taste `D`:** zeigt die Spawn-Zonen über dem Gesicht (zum Anpassen nach einem Bildtausch).
-- Gesicht, Zonen und Sounds austauschen: siehe [`assets/README.md`](assets/README.md).
-- Alle Spielwerte (Druck, Reifezeiten, Aua, Punkte) stehen in `data/balancing.tres`, die
-  Level-Werte (Zonen, Anzahl Pickel, Zeit, Sterne-Schwellen) in `data/levels/face.tres`.
+Pickel antippen und **gedrückt halten**: Der Druckring füllt sich. Im **grünen** Bereich (er
+steht immer oben) loslassen gibt einen perfekten Plopp (100 Punkte × Combo), zu früh ist zu
+schwach, im roten Bereich zu fest. Unreife Pickel (klein, rot) tun nur weh; überreife (groß,
+gelb) platzen bald von selbst. Wird das Aua-Meter voll, flüchtet die Figur.
+
+Pickeltypen:
+
+- **Mitesser** (kleiner dunkler Punkt): nicht drücken, sondern **wischen**: antippen und
+  innerhalb von 0,6 s mindestens 90 Pixel wegziehen. 75 Punkte, die Combo bleibt, wie sie ist.
+- **Tiefer Brocken** (größer, dunkler): braucht **zwei** perfekte Drücker hintereinander. Die
+  Punkte darunter zeigen, wie viele schon geschafft sind.
+- **Boss** (riesig, böse Augenbrauen): einer pro Level, kommt als letzter. **Drei** perfekte
+  Drücker, der grüne Bereich wird jedes Mal schmaler.
+
+Regionen: Am **Rücken** zuckt die Figur alle 8 bis 12 Sekunden kurz zur Seite, die Pickel
+wandern mit. Auf der **Brust** reifen die Pickel schneller.
+
+- **Taste `D`:** zeigt die Spawn-Zonen über der Figur (zum Anpassen nach einem Bildtausch).
+- Bilder, Zonen, Sounds austauschen und neue Level anlegen: siehe
+  [`assets/README.md`](assets/README.md).
+- Alle Spielwerte (Druck, Reifezeiten, Aua, Punkte, Mitesser, tiefer Brocken, Boss-Zonen) stehen
+  in `data/balancing.tres`, die Level-Werte (Pickel je Typ, Reifefaktor, Zuckeln, Zonen, Zeit,
+  Sterne-Schwellen) in `data/levels/face.tres`, `back.tres`, `chest.tres`. Die Reihenfolge der
+  Level steht in `data/levels/levels.tres`.
 
 ## Web-Export per Kommandozeile
 
@@ -83,14 +102,20 @@ tools/checks.sh --clean  # dasselbe, aber vorher .godot/ löschen (wie frischer 
 
 Das Skript bricht mit einem Fehlercode ab, sobald eine Prüfung fehlschlägt. Jede `ERROR`- oder
 `WARNING`-Zeile von Godot zählt als Fehler. Die Logik- und Ablauftests (`tests/run_tests.gd`)
-laufen ohne Test-Framework headless und prüfen Druck-Ergebnisse, Combo, Aua, Levelende und den
-Ablauf Menü → Spiel → Ergebnis → Menü.
+laufen ohne Test-Framework headless: `tests/test_pimples.gd` (Druck-Ergebnisse, Reifen,
+Pickeltypen, Druckring), `tests/test_game.gd` (Punkte, Combo, Aua, Spawnen, Abstände, Levelende,
+Level und Regionen) und `tests/test_flow.gd` (Speichern, Freischalten, echte Touch-Ereignisse,
+Ablauf Menü → Levelauswahl → Spiel → Ergebnis → Weiter/Menü). Die Tests schreiben nie in den
+echten Spielstand, sondern in `user://test_save.json` und löschen ihn danach.
 
 Screenshots der wichtigsten Zustände (braucht ein echtes Fenster, z. B. Wayland/X11):
 
 ```sh
 godot --path . --resolution 720x1280 --script tools/screenshots.gd -- reports/shot
 ```
+
+Spielstand zurücksetzen: `save.json` im Godot-Nutzerordner löschen (Linux:
+`~/.local/share/godot/app_userdata/Pickel-Plopp/`), im Browser die Website-Daten löschen.
 
 ## Deployment auf GitHub Pages
 

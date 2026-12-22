@@ -18,6 +18,7 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 
 GameState="*res://scripts/autoload/game_state.gd"
 SoundManager="*res://scripts/autoload/sound_manager.gd"
+SaveManager="*res://scripts/autoload/save_manager.gd"
 
 [display]
 
