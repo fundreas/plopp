@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800" viewBox="0 0 600 800">
+  <!-- ears -->
+  <ellipse cx="72" cy="440" rx="42" ry="68" fill="#f4c7a1" stroke="#4a2c1d" stroke-width="6"/>
+  <ellipse cx="528" cy="440" rx="42" ry="68" fill="#f4c7a1" stroke="#4a2c1d" stroke-width="6"/>
+  <path d="M 72 405 Q 92 440 72 475" fill="none" stroke="#4a2c1d" stroke-width="4"/>
+  <path d="M 528 405 Q 508 440 528 475" fill="none" stroke="#4a2c1d" stroke-width="4"/>
+  <!-- head -->
+  <ellipse cx="300" cy="440" rx="235" ry="300" fill="#f4c7a1" stroke="#4a2c1d" stroke-width="6"/>
+  <!-- hair -->
+  <path d="M 68 360 C 40 170 170 70 300 78 C 440 70 565 170 532 360
+           C 515 280 485 230 440 215 C 420 240 380 228 360 205
+           C 330 232 280 230 255 205 C 230 232 185 236 165 212
+           C 120 232 85 285 68 360 Z"
+        fill="#6b3e26" stroke="#4a2c1d" stroke-width="6" stroke-linejoin="round"/>
+  <!-- nose -->
+  <path d="M 300 405 Q 268 478 292 498 Q 312 510 332 494" fill="none" stroke="#4a2c1d"
+        stroke-width="6" stroke-linecap="round"/>
+  <ellipse cx="168" cy="540" rx="48" ry="30" fill="#ee8f8f" opacity="0.35"/>
+  <ellipse cx="432" cy="540" rx="48" ry="30" fill="#ee8f8f" opacity="0.35"/>
+  <!-- brows -->
+  <path d="M 170 312 Q 215 292 258 308" fill="none" stroke="#4a2c1d" stroke-width="10" stroke-linecap="round"/>
+  <path d="M 342 308 Q 385 292 430 312" fill="none" stroke="#4a2c1d" stroke-width="10" stroke-linecap="round"/>
+  <!-- eyes -->
+  <ellipse cx="215" cy="365" rx="42" ry="30" fill="#ffffff" stroke="#4a2c1d" stroke-width="5"/>
+  <ellipse cx="385" cy="365" rx="42" ry="30" fill="#ffffff" stroke="#4a2c1d" stroke-width="5"/>
+  <circle cx="222" cy="368" r="14" fill="#3b2418"/>
+  <circle cx="378" cy="368" r="14" fill="#3b2418"/>
+  <circle cx="227" cy="362" r="4" fill="#ffffff"/>
+  <circle cx="383" cy="362" r="4" fill="#ffffff"/>
+  <!-- mouth: smile -->
+  <path d="M 225 600 Q 300 660 375 600" fill="none" stroke="#4a2c1d" stroke-width="8" stroke-linecap="round"/>
+</svg>

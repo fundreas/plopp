@@ -1,0 +1,23 @@
+# Godot 4 import cache and editor data
+.godot/
+
+# Export output (build/.gdignore stays tracked so Godot never imports the build)
+build/*
+!build/.gdignore
+
+# Export credentials (Godot 4.x keeps them out of export_presets.cfg)
+.godot/export_credentials.cfg
+export_credentials.cfg
+
+# Generated translations
+*.translation
+
+# Mono/.NET (not used, ignored defensively)
+.mono/
+data_*/
+mono_crash.*.json
+
+# OS and editor clutter
+.DS_Store
+Thumbs.db
+*.tmp

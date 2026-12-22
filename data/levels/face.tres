@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="LevelData" format=3 uid="uid://duq3k4ay0hbx5"]
+
+[ext_resource type="Script" uid="uid://b4w7v2bi5058v" path="res://scripts/resources/level_data.gd" id="1_level"]
+[ext_resource type="Texture2D" uid="uid://bevr5knltqlbq" path="res://assets/character/face_neutral.svg" id="2_neutral"]
+[ext_resource type="Texture2D" uid="uid://b7i115fltp8ta" path="res://assets/character/face_twitch.svg" id="3_twitch"]
+[ext_resource type="Texture2D" uid="uid://cl8hh3okoo4sn" path="res://assets/character/face_cry.svg" id="4_cry"]
+
+[resource]
+script = ExtResource("1_level")
+title = "Gesicht"
+face_neutral = ExtResource("2_neutral")
+face_twitch = ExtResource("3_twitch")
+face_cry = ExtResource("4_cry")
+spawn_zones = Dictionary[String, Rect2]({
+"Stirn": Rect2(0.33, 0.29, 0.34, 0.055),
+"Linke Wange": Rect2(0.2, 0.6, 0.16, 0.12),
+"Rechte Wange": Rect2(0.64, 0.6, 0.16, 0.12),
+"Nase": Rect2(0.46, 0.55, 0.08, 0.06),
+"Kinn": Rect2(0.4, 0.82, 0.2, 0.06)
+})
+min_pimple_distance = 0.12
+pimple_total = 10
+pimples_at_start = 3
+spawn_interval = 6.0
+max_pimples_on_screen = 4
+time_limit = 75.0
+star_thresholds = PackedInt32Array(800, 1500, 2200)

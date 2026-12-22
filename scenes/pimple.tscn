@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://bgro3cslas667"]
+
+[ext_resource type="Script" uid="uid://d1sauvw6ioawa" path="res://scripts/pimple.gd" id="1_pimple"]
+
+[node name="Pimple" type="Node2D"]
+script = ExtResource("1_pimple")

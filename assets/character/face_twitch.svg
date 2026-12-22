@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800" viewBox="0 0 600 800">
+  <!-- ears -->
+  <ellipse cx="72" cy="440" rx="42" ry="68" fill="#f4c7a1" stroke="#4a2c1d" stroke-width="6"/>
+  <ellipse cx="528" cy="440" rx="42" ry="68" fill="#f4c7a1" stroke="#4a2c1d" stroke-width="6"/>
+  <path d="M 72 405 Q 92 440 72 475" fill="none" stroke="#4a2c1d" stroke-width="4"/>
+  <path d="M 528 405 Q 508 440 528 475" fill="none" stroke="#4a2c1d" stroke-width="4"/>
+  <!-- head -->
+  <ellipse cx="300" cy="440" rx="235" ry="300" fill="#f4c7a1" stroke="#4a2c1d" stroke-width="6"/>
+  <!-- hair -->
+  <path d="M 68 360 C 40 170 170 70 300 78 C 440 70 565 170 532 360
+           C 515 280 485 230 440 215 C 420 240 380 228 360 205
+           C 330 232 280 230 255 205 C 230 232 185 236 165 212
+           C 120 232 85 285 68 360 Z"
+        fill="#6b3e26" stroke="#4a2c1d" stroke-width="6" stroke-linejoin="round"/>
+  <!-- nose -->
+  <path d="M 300 405 Q 268 478 292 498 Q 312 510 332 494" fill="none" stroke="#4a2c1d"
+        stroke-width="6" stroke-linecap="round"/>
+  <ellipse cx="168" cy="540" rx="48" ry="30" fill="#ee8f8f" opacity="0.35"/>
+  <ellipse cx="432" cy="540" rx="48" ry="30" fill="#ee8f8f" opacity="0.35"/>
+  <!-- brows pulled down -->
+  <path d="M 168 300 L 255 330" fill="none" stroke="#4a2c1d" stroke-width="11" stroke-linecap="round"/>
+  <path d="M 432 300 L 345 330" fill="none" stroke="#4a2c1d" stroke-width="11" stroke-linecap="round"/>
+  <!-- squeezed eyes -->
+  <path d="M 180 345 L 245 368 L 180 390" fill="none" stroke="#4a2c1d" stroke-width="9"
+        stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 420 345 L 355 368 L 420 390" fill="none" stroke="#4a2c1d" stroke-width="9"
+        stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- sweat drop -->
+  <path d="M 470 250 Q 490 285 470 298 Q 450 285 470 250 Z" fill="#8fd3ff" stroke="#4a2c1d" stroke-width="4"/>
+  <!-- mouth: clenched teeth -->
+  <rect x="225" y="590" width="150" height="44" rx="14" fill="#ffffff" stroke="#4a2c1d" stroke-width="6"/>
+  <path d="M 225 612 L 375 612 M 262 590 L 262 634 M 300 590 L 300 634 M 338 590 L 338 634"
+        stroke="#4a2c1d" stroke-width="4"/>
+</svg>

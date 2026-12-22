@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="Balancing" format=3 uid="uid://bokbmswt7lq8w"]
+
+[ext_resource type="Script" uid="uid://db6fdbjqxvngs" path="res://scripts/resources/balancing.gd" id="1_bal"]
+
+[resource]
+script = ExtResource("1_bal")
+pressure_fill_time = 1.5
+perfect_min = 0.6
+perfect_max = 0.85
+unripe_time_min = 3.0
+unripe_time_max = 5.0
+ripe_time_min = 5.0
+ripe_time_max = 7.0
+overripe_time = 3.0
+aua_max = 100.0
+aua_too_weak = 5.0
+aua_too_hard = 15.0
+aua_unripe = 10.0
+aua_burst = 8.0
+aua_decay_per_second = 2.0
+aua_twitch_from = 35.0
+aua_cry_from = 70.0
+points_perfect = 100
+points_too_hard = 50
+points_burst = -50
+combo_step = 0.5
+combo_max = 4.0
+debug_overlay = false
