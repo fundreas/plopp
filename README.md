@@ -1,7 +1,7 @@
 # Pickel-Plopp
 
-Ein kleines Browser-Minispiel (vor allem fürs Handy): Pickel mit beiden Daumen ausdrücken, Schritt
-für Schritt, wie eine Leiste es ansagt.
+Ein kleines Browser-Minispiel (vor allem fürs Handy): Pickel mit beiden Daumen ausdrücken, ruhig
+und gleichmäßig von beiden Seiten. Was zu tun ist, zeigt der Pickel selbst.
 Gebaut mit Godot 4 und GDScript, exportiert für das Web. Der vollständige Plan steht in
 [`PLAN.md`](PLAN.md).
 
@@ -50,40 +50,59 @@ gleichzeitig, Rücken und Brust 3, Mitesser und Boss zählen mit), und früheste
 3 s (Rücken) bzw. 2 s (Brust) nachdem zuletzt einer kam oder verschwand. Zeitlimit 120 s.
 
 **Reife:** unreif = klein, blass, flach, ohne Pfeile (lässt sich nicht greifen: „Noch nicht
-reif!“, ohne Strafe); reif = größer, kräftige Farbe, Pfeile und Schritt-Punkte, ploppt beim
-Reifwerden kurz auf; überreif = gelblich, zittert, ein oranger Ring läuft ab, dann platzt er.
+reif!“, ohne Strafe); reif = größer, kräftige Farbe, Pfeile, ploppt beim Reifwerden kurz auf;
+überreif = gelblich, zittert, ein oranger Ring läuft ab, dann platzt er.
 
-Am Handy: **beide Daumen** links und rechts neben einen reifen Pickel legen. Er bekommt einen
-hellen Ring. Die **Daumen-Leiste** steht fest oben unter der Anzeige; ohne Griff sagt sie gedämpft
-„Zwei Daumen an einen reifen Pickel“. Mit Griff: in der Mitte der Pickel, an den Enden die
-Daumen „L“ und „R“, groß in der Mitte das Wort „Links!“, „Rechts!“, „Beide!“ oder „Zurück!“.
+Am Handy: **beide Daumen** links und rechts neben einen reifen Pickel legen. Er wächst auf etwa
+die doppelte Größe (Lupe), damit man ihn zwischen den Daumen gut sieht. Es gibt keine Leiste:
+**der Pickel ist die Anzeige.**
 
-- Der Daumen, der dran ist, leuchtet und wippt; seine Hälfte hat einen großen, laufenden Pfeil,
-  ein **grünes** Feld (pulsiert, bis die Marke drin ist, und füllt sich, solange sie dort bleibt)
-  und dahinter **Rot** (zu fest). Kurz (0,12 s) im Grün halten: „Knack!“, die Leiste blitzt grün.
-- Der andere Daumen ist grau mit Schloss, seine Hälfte sagt „still“. Bewegt er sich 45 Pixel
-  (etwa 4,5 mm), ist das der falsche Daumen.
-- Danach „Zurück!“ (blau): beide Daumen zurück an den Ausgangspunkt (unter 20 Pixel).
-- Der letzte Schritt ist immer „Beide!“, dann ploppt er. Punkte unten in der Leiste zählen die
-  Schritte, Pflaster die Fehler (beim dritten ist er zerquetscht); ein Fehler lässt die Leiste rot
-  blitzen und wackeln. Texte wie „Knack!“ oder „Zu fest!“ erscheinen am Pickel.
+- **Jeder Daumen drückt seine Seite.** So weit der Daumen geht, so weit ist die Seite gequetscht
+  (Quetsch-Pickel: nach innen, 60 Pixel ≈ 6 mm sind voll) oder gezogen (Zieh-Pickel: nach außen,
+  90 Pixel). Daumen zurück heißt Druck zurück. Die beiden Hälften des Pickels folgen ihrem Daumen:
+  gequetscht wird eine Hälfte schmaler und höher, gezogen flacher und breiter.
+- **Der Kopf kommt langsam.** Der weiße Kopf wächst (bzw. die Pore öffnet sich und der Kern kommt
+  hoch), aber nur bis zur schwächeren Seite, nur solange beide Seiten gleich weit sind, und nicht
+  schneller als in 2 s von 0 bis voll. Kurz vor dem Plopp zittert er, ein Tröpfchen zeigt sich.
+  Der Fortschritt geht nie zurück, auch nicht beim Loslassen.
+- **Schief** (Seiten mehr als 0,3 auseinander; Boss 0,2): der Pickel wird eiförmig, die stärkere
+  Seite läuft von außen rot an, der Kopf kommt nicht weiter, und er wird gereizt. Der Pfeil der
+  Seite, die nachziehen muss, wird groß und pulsiert; die Seite, die zu weit ist, hat einen
+  kleinen Pfeil zurück. Im Gleichgewicht sind beide Pfeile gleich und ruhig.
+- **Zu fest** (eine Seite mehr als 0,4 weiter als der Kopf): rot von beiden Seiten, gereizt.
+  Also drücken, warten, bis er nachgibt, weiterdrücken.
+- **Reizung** (0 bis 1) steigt, solange schief oder zu fest gearbeitet wird (Überschreitung × 1,5
+  pro Sekunde), und sinkt langsam (0,1 pro Sekunde) bei guter Arbeit und ohne Griff. Sie zeigt
+  sich als entzündeter Hof, ab einem Drittel mit pulsierendem Ring, später mit einem Wut-Zeichen.
+  Das Aua-Meter steigt mit (volle Reizung = 30 Aua), die Figur kneift die Augen zusammen. Bei
+  voller Reizung ist der Pickel **zerquetscht** (−50, weitere 15 Aua, wunde Stelle). Der Boss wird
+  nie zerquetscht, er tut nur weiter weh.
+- **Sauber oder nicht:** blieb die Reizung die ganze Zeit unter einem Drittel, spritzt der Inhalt
+  in einem Bogen heraus, der Pickel fällt in sich zusammen, ein kleiner Krater bleibt kurz, und
+  die Figur atmet auf („Aaah…“): volle Punkte × Combo, Combo +1. Sonst ein kleiner, schmieriger
+  roter Fleck, halbe Punkte ohne Combo; die Combo ist schon weg, sobald die Reizung ein Drittel
+  erreicht.
+- **Loslassen** kostet nichts: der Fortschritt bleibt, die Hälften federn zurück, die Reizung
+  klingt ab. Neu greifen und weitermachen.
+- Nur die ersten zwei Male pro Runde steht ein kurzer Hinweis am Pickel: „Schief!“, „Nicht so
+  fest!“.
 
-**Quetsch-Pickel** (rund, weißer Kopf, gelbe Pfeile nach innen): Daumen zur Mitte schieben; dafür
-die Daumen mindestens 240 Pixel (etwa 2,4 cm) auseinander ansetzen. Zu eng oder nur ein Daumen:
-zwei blasse Kreise zeigen, wo die Daumen hingehören. **Zieh-Pickel** (flach, breit, lila, blaue
-Pfeile nach außen): Daumen nach außen ziehen. Grün ist 35 bis 90 Pixel Weg (Boss 45 bis 85). Im
-Gesicht braucht ein Pickel 2 Schritte, auf Rücken und Brust 3.
+**Schief gewachsene Pickel:** Eine Seite ist von Anfang an dicker (eiförmig, Vorsprung 0,35 bis
+0,45 auf dem Gesicht, bei etwa jedem dritten Pickel; 0,45 bis 0,6 auf Rücken und Brust, bei mehr
+als der Hälfte). Erst den anderen Daumen nachziehen, bis er rund ist, dann beide gleichmäßig.
+Wer beide Daumen gleich bewegt, arbeitet schief.
 
-Fehler (zu fest, falscher Daumen) tun weh, brechen die Combo und machen den Pickel röter; der
-Schritt wird nach dem Zurückgehen wiederholt, geschaffte Schritte bleiben. Beim dritten Fehler
-ist er **zerquetscht** (−50) und hinterlässt eine **wunde Stelle** (roter Fleck mit Ring), die
-15 Sekunden bleibt: Wer dort einen Finger aufsetzt, bringt die Figur zum Schreien (−100, viel
-Aua). Ein Pickel, der von selbst platzt, hinterlässt auch eine. Wer die Daumen abhebt, verliert
-nichts.
+**Quetsch-Pickel** (rund, rosa, weißer Kopf, gelbe Pfeile nach innen): die Daumen mindestens 240
+Pixel (etwa 2,4 cm) auseinander ansetzen; zu eng oder nur ein Daumen: zwei blasse Kreise zeigen,
+wo die Daumen hingehören. **Zieh-Pickel** (flach, breit, lila, blaue Pfeile nach außen): Daumen
+nach außen ziehen.
 
-Punkte: Plopp ohne Fehler 100 × Combo (Combo +0,5 je fehlerfreiem Plopp, bis ×4), mit Fehlern
-die Hälfte ohne Combo. Wird das Aua-Meter voll, flüchtet die Figur, und die Runde gibt keine
-Sterne.
+**Wunde Stellen:** Ein zerquetschter oder von selbst geplatzter Pickel hinterlässt eine wunde
+Stelle (roter Fleck mit Ring), die 15 Sekunden bleibt: Wer dort einen Finger aufsetzt, bringt
+die Figur zum Schreien (−100, viel Aua).
+
+Punkte: sauberer Plopp 100 × Combo (Combo +0,5 je sauberem Plopp, bis ×4), gereizter Plopp die
+Hälfte ohne Combo. Wird das Aua-Meter voll, flüchtet die Figur, und die Runde gibt keine Sterne.
 
 Pickeltypen:
 
@@ -91,10 +110,13 @@ Pickeltypen:
   90 Pixel wegziehen, ab der ersten Bewegung innerhalb von 0,6 s. 75 Punkte, die Combo bleibt.
   Landet ein Daumen beim Greifen auf einem Mitesser und der zweite bildet einen Griff um den
   Nachbarpickel, gilt der Griff, ohne Strafe.
-- **Tiefer Brocken** (größer, dunkler): 2 Quetsch-Schritte, dann 2 Zieh-Schritte; 200 Punkte.
-  Beim ersten Auftauchen: „Erst quetschen, dann ziehen!“.
-- **Boss** (riesig, böse Augenbrauen): einer pro Level, kommt als letzter. 3 Quetsch-, dann
-  3 Zieh-Schritte mit engerem grünen Feld; wird nie zerquetscht; 500 Punkte.
+- **Tiefer Brocken** (größer, dunkler, immer schief gewachsen): erst quetschen, bis der Kopf
+  draußen ist (mindestens 2,5 s), dann am selben Pickel ziehen, bis er ploppt. Unterwegs verrutscht
+  der Inhalt einmal: die dicke Seite wandert in 3 s sichtbar auf die andere Seite, man muss
+  nachregeln. 200 Punkte. Beim ersten Auftauchen: „Erst quetschen, dann ziehen!“.
+- **Boss** (riesig, böse Augenbrauen): einer pro Level, kommt als letzter. Wie der Brocken, gibt
+  aber langsamer nach (3 s je Abschnitt), verträgt weniger Schieflage (0,2) und verrutscht zweimal;
+  wird nie zerquetscht; 500 Punkte.
 
 Mit der Maus: ein Klick auf einen Pickel zeigt „Zwei Daumen am Handy!“ (ohne Strafe), Mitesser
 lassen sich wegwischen. Im Tutorial zeigt jeder Schritt „Weiter“.
@@ -105,10 +127,11 @@ wandern mit. Auf der **Brust** reifen die Pickel schneller.
 - **Taste `D`:** zeigt die Spawn-Zonen über der Figur (zum Anpassen nach einem Bildtausch).
 - Bilder, Zonen, Sounds austauschen und neue Level anlegen: siehe
   [`assets/README.md`](assets/README.md).
-- Alle Spielwerte (Griff, Daumen-Abstände und grüne Zonen, Schrittfolgen von tiefem Brocken und
-  Boss, Reifezeiten, Aua, Punkte, Fehler, wunde Stellen, Mitesser, Flecken) stehen in
-  `data/balancing.tres`, die Level-Werte (Pickel je Typ, Schritte je Pickel, Reifefaktor,
-  Zuckeln, Zonen, höchstens gleichzeitig, Nachschub-Pause, Zeit, Sterne-Schwellen) in
+- Alle Spielwerte (Griff, voller Daumenweg, Gleichgewicht, zu fest, Nachgeben, Abschnitte und
+  Verrutschen von tiefem Brocken und Boss, Reizung, Reifezeiten, Aua, Punkte, wunde Stellen,
+  Mitesser, Flecken, Hinweise, Aufatmen) stehen in `data/balancing.tres`, die Level-Werte (Pickel
+  je Typ, Anteil und Vorsprung schief gewachsener Pickel, Reifefaktor, Zuckeln, Zonen, höchstens
+  gleichzeitig, Nachschub-Pause, Zeit, Sterne-Schwellen) in
   `data/levels/face.tres`, `back.tres`, `chest.tres`. Die Reihenfolge der Level steht in
   `data/levels/levels.tres`.
 
@@ -159,13 +182,17 @@ Einzelne Testdateien: `godot --headless --path . --script res://tests/run_tests.
 
 Das Skript bricht mit einem Fehlercode ab, sobald eine Prüfung fehlschlägt. Jede `ERROR`- oder
 `WARNING`-Zeile von Godot zählt als Fehler. Die Logik- und Ablauftests (`tests/run_tests.gd`)
-laufen ohne Test-Framework headless: `tests/test_pimples.gd` (Schrittfolgen, Verweilzeit,
-grüne und rote Zone, Zurückgehen, Fehler, Zerquetschen, Reifen, Pickeltypen, wunde Stellen,
-Flecken), `tests/test_game.gd` (Punkte, Combo, Aua, Fehler, wunde Stellen, Spawnen, Abstände,
-Levelende, Level und Regionen), `tests/test_thumbs.gd` (Griff mit zwei Daumen, Daumenweg,
-Leiste, Zielkreise, Mitesser unter dem Daumen, Wischen, Maus), `tests/test_flow.gd`
-(Speichern, Freischalten, echte Touch- und Maus-Ereignisse, Ablauf Menü → Tutorial/Levelauswahl →
-Spiel → Ergebnis → Weiter/Menü) und `tests/test_tutorial.gd` (Tutorial-Schritte, Überspringen,
+laufen ohne Test-Framework headless: `tests/test_pimples.gd` (Seitendruck, Fortschritt,
+Gleichgewicht, zu fest, Reizung, Zerquetschen, sauber oder gereizt, schief gewachsene Pickel,
+Abschnitte und Verrutschen von Brocken und Boss, Loslassen, gleiches Ergebnis bei 30 und 120
+Schritten pro Sekunde, Reifen, Mitesser, wunde Stellen, Flecken, Aussehen), `tests/test_game.gd`
+(Punkte, Combo, Aua aus der Reizung, Hinweise, Augen zukneifen und Aufatmen, wunde Stellen,
+Spawnen, Abstände, Levelende, Level und Regionen), `tests/test_thumbs.gd` (Griff mit zwei
+Daumen, Daumenweg, Wechsel von Quetschen zu Ziehen, keine Leiste, Lupe, Zielkreise, Mitesser
+unter dem Daumen, Wischen, Maus), `tests/test_flow.gd` (Speichern samt Tutorial-Version,
+Freischalten, echte Touch- und Maus-Ereignisse mit einem sauberen Quetsch- und einem schief
+gewachsenen Zieh-Pickel, Ablauf Menü → Tutorial/Levelauswahl → Spiel → Ergebnis → Weiter/Menü)
+und `tests/test_tutorial.gd` (Tutorial-Schritte, absichtlich schief und zu fest, Überspringen,
 Maus-„Weiter“, ganzes Tutorial mit echten Touch-Ereignissen). Die Tests schreiben nie in den
 echten Spielstand, sondern in `user://test_save.json` und löschen ihn danach.
 
@@ -174,6 +201,8 @@ Screenshots der wichtigsten Zustände (braucht ein echtes Fenster, z. B. Wayland
 ```sh
 godot --path . --resolution 720x1280 --script tools/screenshots.gd -- reports/shot
 ```
+
+Die Daumen sind in den Bildern als Kreise eingezeichnet (Radius 50 Pixel, etwa ein Daumen).
 
 Spielstand zurücksetzen: `save.json` im Godot-Nutzerordner löschen (Linux:
 `~/.local/share/godot/app_userdata/Pickel-Plopp/`), im Browser die Website-Daten löschen.

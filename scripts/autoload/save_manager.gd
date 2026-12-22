@@ -1,14 +1,18 @@
 extends Node
-## Best score and best stars per level id (PLAN.md sections 2 and 6) and whether
-## the tutorial was seen (phase 5), stored in user://save.json (in the browser that
-## ends up in IndexedDB):
+## Best score and best stars per level id (PLAN.md sections 2 and 6) and which
+## tutorial was seen (phases 5 and 6), stored in user://save.json (in the browser
+## that ends up in IndexedDB):
 ##   {"version": 1, "levels": {"face": {"best_score": 2350, "best_stars": 2}},
-##    "tutorial_seen": true}
-## A missing, empty or broken file means a fresh start, without errors or warnings.
-## Files from before phase 5 have no "tutorial_seen": they load as before, with
-## the tutorial not seen yet.
+##    "tutorial_seen": 2}
+## "tutorial_seen" is the version of the tutorial last seen. A missing, empty or
+## broken file means a fresh start, without errors or warnings. Files from before
+## phase 5 have no "tutorial_seen" (not seen); phase 5 wrote `true`, which counts
+## as version 1: such a player gets the rewritten tutorial once.
 
 const VERSION := 1
+## The tutorial's version: raise it when the tutorial is rewritten, so everyone
+## sees the new one once.
+const TUTORIAL_VERSION := 2
 const DEFAULT_PATH := "user://save.json"
 
 ## Tests point this to their own file before the first access (see reload()).
@@ -16,7 +20,8 @@ var save_path: String = DEFAULT_PATH
 
 ## Level id -> {"best_score": int, "best_stars": int}.
 var _levels: Dictionary[String, Dictionary] = {}
-var _tutorial_seen: bool = false
+## Version of the tutorial last seen (0: none).
+var _tutorial_seen: int = 0
 var _loaded: bool = false
 
 
@@ -30,16 +35,17 @@ func best_stars(level_id: String) -> int:
 	return _levels.get(level_id, {}).get("best_stars", 0)
 
 
+## True if the current tutorial was seen (an older one does not count).
 func tutorial_seen() -> bool:
 	_ensure_loaded()
-	return _tutorial_seen
+	return _tutorial_seen >= TUTORIAL_VERSION
 
 
 ## Notes that the tutorial was seen (finished or skipped) and writes the file.
 func set_tutorial_seen() -> void:
 	_ensure_loaded()
-	if not _tutorial_seen:
-		_tutorial_seen = true
+	if _tutorial_seen < TUTORIAL_VERSION:
+		_tutorial_seen = TUTORIAL_VERSION
 		_write()
 
 
@@ -58,7 +64,7 @@ func record(level_id: String, score: int, stars: int) -> bool:
 ## Forgets what is in memory and reads save_path again on the next access.
 func reload() -> void:
 	_levels.clear()
-	_tutorial_seen = false
+	_tutorial_seen = 0
 	_loaded = false
 
 
@@ -69,7 +75,11 @@ func _ensure_loaded() -> void:
 	var data := _read_file()
 	_levels = _read_levels(data)
 	var seen: Variant = data.get("tutorial_seen")
-	_tutorial_seen = seen is bool and seen
+	_tutorial_seen = 0
+	if seen is bool and seen:
+		_tutorial_seen = 1
+	elif seen is int or seen is float:
+		_tutorial_seen = maxi(int(seen), 0)
 
 
 ## The file's contents if it is a save of this version, else an empty dictionary.

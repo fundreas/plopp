@@ -4,15 +4,15 @@ extends Control
 ## score, combo, Aua and time. The whole round runs on advance(), so tests can
 ## drive it frame by frame without the real clock.
 ##
-## Input (PLAN.md phase 4): on a touchscreen two thumbs grip a ripe pimple and the
-## game turns their movement into a travel per thumb that the pimple judges step by
-## step (handle_touch/handle_drag); one finger swipes a blackhead, a finger on a
-## sore spot hurts. The mouse only swipes blackheads (handle_mouse_button/
-## handle_mouse_motion).
+## Input (PLAN.md phase 6): on a touchscreen two thumbs grip a ripe pimple and the
+## game turns their movement into a travel per thumb that it hands to the pimple
+## (handle_touch/handle_drag); the pimple turns it into side pressure, progress and
+## irritation and shows it. One finger swipes a blackhead, a finger on a sore spot
+## hurts. The mouse only swipes blackheads (handle_mouse_button/handle_mouse_motion).
 ##
 ## Pacing (phase 5): a round starts with one pimple; a new one comes only when
 ## there is room on the screen and no sooner than the level's refill delay after
-## the last one appeared or went away. The thumb bar has a fixed place under the HUD.
+## the last one appeared or went away.
 ##
 ## With `practice` on (the tutorial) there is no clock, no score, no Aua and no
 ## end, and nothing spawns by itself.
@@ -42,8 +42,10 @@ const TEXT_OUTLINE := 12
 const TEXT_MARGIN := 8.0
 ## How far a floating text rises (px).
 const TEXT_RISE := 110.0
-## The shortest rise of a text kept out of the HUD and the bar (px).
+## The shortest rise of a text kept out of the HUD (px).
 const TEXT_MIN_RISE := 30.0
+## Bottom of the HUD panel (px): floating texts stay below it.
+const TOP_AREA := 154.0
 ## Shake of the figure when a sore spot is touched (the normal one is Character.SHAKE_STRENGTH).
 const SCREAM_SHAKE := 34.0
 ## Seconds the target circles for the thumbs show.
@@ -58,11 +60,15 @@ const LONE_FINGER_HINT := "Zwei Daumen!"
 const UNRIPE_HINT := "Noch nicht reif!"
 const MOUSE_HINT := "Zwei Daumen am Handy!"
 const FAR_APART_HINT := "Weiter außen ansetzen!"
-const FAIL_TEXTS: Dictionary[Pimple.FailReason, String] = {
-	Pimple.FailReason.NO_SWIPE: "Wischen!",
-	Pimple.FailReason.TOO_HARD: "Zu fest!",
-	Pimple.FailReason.WRONG_THUMB: "Falscher Daumen!",
-}
+const NO_SWIPE_TEXT := "Wischen!"
+## Shown at the pimple the first times per round it is worked lopsided or too hard.
+const LOPSIDED_HINT := "Schief!"
+const TOO_HARD_HINT := "Nicht so fest!"
+const RELIEF_TEXT := "Aaah…"
+## Seconds after a clean pop until "Aaah…" (and the sound) come, and how far to
+## the side of the pop it shows, away from the "Plopp!".
+const RELIEF_DELAY := 0.45
+const RELIEF_SHIFT := 150.0
 
 ## Level and balancing. Taken from GameState unless set before the node enters the tree.
 var level: LevelData
@@ -102,6 +108,19 @@ var _grip_fingers: Array[int] = []
 ## the figure moving under the thumbs does not count.
 var _thumb_start: Dictionary[int, Vector2] = {}
 var _thumb_inward: Dictionary[int, Vector2] = {}
+## The motion the travel is measured for: when the pimple switches from squeeze to
+## pull (deep one, boss), travel starts anew from where the thumbs are.
+var _thumb_motion: Balancing.Motion = Balancing.Motion.SQUEEZE
+## "Schief!" / "Nicht so fest!": how often each was shown this round, and how long
+## the gripped pimple has been lopsided / too hard in a row.
+var _lopsided_hints: int = 0
+var _too_hard_hints: int = 0
+var _lopsided_time: float = 0.0
+var _too_hard_time: float = 0.0
+var _work_hint: Label = null
+## A clean pop's "Aaah…": seconds until it shows (negative: none due), and where.
+var _relief_in: float = -1.0
+var _relief_at: Vector2 = Vector2.ZERO
 ## A single finger resting on a pimple, for the hint "Zwei Daumen!".
 var _lone_finger: int = -1
 var _lone_pimple: Pimple = null
@@ -110,7 +129,6 @@ var _lone_time: float = 0.0
 @onready var _character: Character = %Character
 @onready var _hud: Hud = %Hud
 @onready var _effects: Node2D = %Effects
-@onready var _bar: ThumbBar = %ThumbBar
 
 
 func _ready() -> void:
@@ -124,7 +142,6 @@ func _ready() -> void:
 		_queue = level.spawn_order(_rng)
 	_character.setup(level, balancing, _rng)
 	_hud.visible = not practice
-	_update_bar()
 	_update_hud()
 
 
@@ -185,14 +202,16 @@ func advance(delta: float) -> void:
 	_character.advance(delta)
 	for pimple in pimples():
 		pimple.advance(delta)
+		if pimple.irritation_rising:
+			_character.squint(balancing.squint_hold)
 	if ended:
 		return
+	_follow_thumbs(delta)
+	_update_relief(delta)
 	_update_lone_finger(delta)
 	_update_spawning()
 	_check_end()
 	_character.set_aua(aua)
-	_bar.advance(delta)
-	_update_bar()
 	_update_hud()
 
 
@@ -278,12 +297,12 @@ func gripped() -> Pimple:
 	return _pressed if _grip == Grip.THUMBS else null
 
 
-## Travel of the left and the right thumb (px) in the direction of the current
-## step of the gripped pimple: toward it for a squeeze, away for a pull.
+## Travel of the left and the right thumb (px) in the gripped pimple's direction:
+## toward it for a squeeze, away for a pull.
 func thumb_travel() -> Vector2:
 	if _grip != Grip.THUMBS:
 		return Vector2.ZERO
-	var way := 1.0 if _pressed.current_motion() == Balancing.Motion.SQUEEZE else -1.0
+	var way := 1.0 if _thumb_motion == Balancing.Motion.SQUEEZE else -1.0
 	var result := Vector2.ZERO
 	for i in 2:
 		var index := _grip_fingers[i]
@@ -333,7 +352,7 @@ func _finger_up(index: int) -> void:
 		return
 	var pimple := _pressed
 	_clear_press()
-	# Thumbs just let go and keep the steps; a blackhead not swiped hurts.
+	# Thumbs just let go and keep progress and irritation; a blackhead not swiped hurts.
 	pimple.release()
 
 
@@ -372,38 +391,75 @@ func _try_grip() -> bool:
 	_pressed = pimple
 	_grip = Grip.THUMBS
 	_grip_fingers = indices
-	_thumb_start = {}
-	_thumb_inward = {}
-	for i in 2:
-		var index := indices[i]
-		var start := _fingers[index]
-		var inward := start.direction_to(pimple.global_position)
-		if start.distance_to(pimple.global_position) < 1.0:
-			# A thumb right on the pimple: inward is toward the other thumb.
-			inward = start.direction_to(_fingers[indices[1 - i]])
-		_thumb_start[index] = start
-		_thumb_inward[index] = inward
+	_anchor_thumbs()
 	pimple.targets_left = 0.0
 	_lone_finger = -1
-	_update_bar()
+	_update_thumbs()
 	return true
 
 
-## The thumbs moved: hands the travel to the pimple, which judges it.
+## Travel is measured from here: for each gripping thumb where it is now and the
+## unit vector from there toward the pimple, for the pimple's current motion.
+func _anchor_thumbs() -> void:
+	_thumb_start = {}
+	_thumb_inward = {}
+	_thumb_motion = _pressed.current_motion()
+	for i in 2:
+		var index := _grip_fingers[i]
+		var start := _fingers[index]
+		var inward := start.direction_to(_pressed.global_position)
+		if start.distance_to(_pressed.global_position) < 1.0:
+			# A thumb right on the pimple: inward is toward the other thumb.
+			inward = start.direction_to(_fingers[_grip_fingers[1 - i]])
+		_thumb_start[index] = start
+		_thumb_inward[index] = inward
+
+
+## The thumbs moved: hands the travel to the pimple.
 func _update_thumbs() -> void:
+	if _pressed.current_motion() != _thumb_motion:
+		_anchor_thumbs()
 	var travel := thumb_travel()
 	var axis := _fingers[_grip_fingers[1]] - _fingers[_grip_fingers[0]]
 	_pressed.set_travel(travel.x, travel.y, axis.angle())
-	_update_bar()
 
 
-func _update_bar() -> void:
-	_bar.place(Rect2(Vector2.ZERO, size))
+## "Aaah…" and the sound `relief` a moment after a clean pop, beside it.
+func _update_relief(delta: float) -> void:
+	if _relief_in < 0.0:
+		return
+	_relief_in -= delta
+	if _relief_in < 0.0:
+		SoundManager.play("relief")
+		var side := RELIEF_SHIFT if _relief_at.x < size.x / 2.0 else -RELIEF_SHIFT
+		_float_text_at(_relief_at + Vector2(side, 40), RELIEF_TEXT, TEXT_HINT, HINT_TIME * 0.8)
+
+
+## After the pimples moved on: a section switch re-measures the travel, and the
+## first times per round a lopsided or too hard grip gets its hint.
+func _follow_thumbs(delta: float) -> void:
 	var pimple := gripped()
 	if pimple == null:
-		_bar.show_idle()
-	else:
-		_bar.show_grip(pimple, thumb_travel())
+		_lopsided_time = 0.0
+		_too_hard_time = 0.0
+		return
+	if pimple.current_motion() != _thumb_motion:
+		_update_thumbs()
+	_lopsided_time = _lopsided_time + delta if pimple.lopsided else 0.0
+	# One thumb far ahead is both; it gets the more telling hint, "Schief!".
+	var hard := pimple.too_hard and not pimple.lopsided
+	_too_hard_time = _too_hard_time + delta if hard else 0.0
+	# One hint at a time.
+	if is_instance_valid(_work_hint):
+		return
+	if _lopsided_time >= balancing.hint_delay and _lopsided_hints < balancing.hint_count:
+		_lopsided_hints += 1
+		_lopsided_time = -INF
+		_work_hint = _float_text(pimple, LOPSIDED_HINT, TEXT_BAD, HINT_TIME * 0.7)
+	elif _too_hard_time >= balancing.hint_delay and _too_hard_hints < balancing.hint_count:
+		_too_hard_hints += 1
+		_too_hard_time = -INF
+		_work_hint = _float_text(pimple, TOO_HARD_HINT, TEXT_BAD, HINT_TIME * 0.7)
 
 
 func _update_lone_finger(delta: float) -> void:
@@ -464,14 +520,15 @@ func sore_spot_at(pos: Vector2) -> Pimple:
 ## Spawns a pimple of `kind` outside the spawn order (the order uses _spawn_next()).
 func spawn_pimple(kind: Pimple.Kind = Pimple.Kind.SQUEEZE) -> Pimple:
 	var pimple: Pimple = PIMPLE_SCENE.instantiate()
-	pimple.setup(balancing, _rng, kind, level.ripen_time_factor, level.steps_per_pimple)
+	pimple.setup(balancing, _rng, kind, level)
 	pimple.position = _pick_spawn_position(pimple.touch_radius())
 	_character.pimple_layer().add_child(pimple)
 	pimple.popped.connect(_on_pimple_popped.bind(pimple))
 	pimple.failed.connect(_on_pimple_failed.bind(pimple))
 	pimple.burst.connect(_on_pimple_burst.bind(pimple))
 	pimple.crushed.connect(_on_pimple_crushed.bind(pimple))
-	pimple.step_done.connect(_on_pimple_step_done.bind(pimple))
+	pimple.irritated.connect(_on_pimple_irritated)
+	pimple.hurt.connect(_on_pimple_hurt)
 	spawned += 1
 	_refill_wait = 0.0
 	pimple_spawned.emit(pimple)
@@ -484,12 +541,13 @@ func spawn_pimple(kind: Pimple.Kind = Pimple.Kind.SQUEEZE) -> Pimple:
 	return pimple
 
 
-## Adds Aua (not in practice) and shakes the figure.
-func add_aua(amount: float) -> void:
+## Adds Aua (not in practice) and shakes the figure (unless `shake` is off).
+func add_aua(amount: float, shake: bool = true) -> void:
 	if not practice:
 		aua = minf(aua + amount, balancing.aua_max)
 		_character.set_aua(aua)
-	_character.shake()
+	if shake:
+		_character.shake()
 	_check_end()
 
 
@@ -515,7 +573,6 @@ func end_level(reason: EndReason) -> void:
 		var pimple := _pressed
 		_clear_press()
 		pimple.cancel_press()
-	_bar.show_idle()
 	# A round he fled from earns no stars, whatever the score.
 	var stars := 0 if reason == EndReason.FLED else level.stars_for(score)
 	GameState.finish_level(level, score, stars, reason)
@@ -621,10 +678,9 @@ func _clear_press(pimple: Pimple = null) -> void:
 		_grip_fingers = []
 		_thumb_start = {}
 		_thumb_inward = {}
-		_bar.show_idle()
 
 
-## Base points of a pop of `pimple` (before combo or the cut for mistakes).
+## Base points of a pop of `pimple` (before combo or the cut for irritation).
 func _base_points(pimple: Pimple) -> int:
 	match pimple.kind:
 		Pimple.Kind.BLACKHEAD:
@@ -638,8 +694,6 @@ func _base_points(pimple: Pimple) -> int:
 
 func _on_pimple_popped(clean: bool, pimple: Pimple) -> void:
 	var anchor := pimple.global_position
-	if gripped() == pimple:
-		_bar.flash(true)
 	_clear_press(pimple)
 	_refill_wait = 0.0
 	SoundManager.play("pop")
@@ -654,8 +708,12 @@ func _on_pimple_popped(clean: bool, pimple: Pimple) -> void:
 		streak += 1
 		var text := "Boss erledigt!" if pimple.kind == Pimple.Kind.BOSS else "Plopp!"
 		_float_text_at(anchor, _points_text(text, points), TEXT_GOOD)
+		# He breathes out, once the pop has had its moment.
+		_character.relieve(balancing.relief_time)
+		_relief_in = RELIEF_DELAY
+		_relief_at = anchor
 	else:
-		# After mistakes: a part of the points, no multiplier, the combo as it is.
+		# Irritated: a part of the points, no multiplier (the combo broke already).
 		var points := roundi(base * balancing.messy_points_factor)
 		_add_points(points)
 		_float_text_at(anchor, _points_text("Plopp", points), TEXT_BAD)
@@ -663,39 +721,31 @@ func _on_pimple_popped(clean: bool, pimple: Pimple) -> void:
 	_update_hud()
 
 
-## A step done that did not pop it yet.
-func _on_pimple_step_done(_done: int, pimple: Pimple) -> void:
-	_bar.flash(true)
-	_float_text(pimple, "Knack!", TEXT_GOOD, TEXT_TIME * 0.7)
-
-
-## A mistake or a blackhead not swiped. Thumbs keep their grip (the step is
-## repeated after going back to rest).
-func _on_pimple_failed(reason: Pimple.FailReason, pimple: Pimple) -> void:
-	if pimple.state != Pimple.State.PRESSING:
-		_clear_press(pimple)
-	else:
-		_bar.flash(false)
+## A blackhead not swiped.
+func _on_pimple_failed(_reason: Pimple.FailReason, pimple: Pimple) -> void:
+	_clear_press(pimple)
 	streak = 0
-	_float_text(pimple, FAIL_TEXTS[reason], TEXT_BAD)
-	match reason:
-		Pimple.FailReason.NO_SWIPE:
-			SoundManager.play("ouch_small")
-			add_aua(balancing.aua_no_swipe)
-		Pimple.FailReason.TOO_HARD:
-			SoundManager.play("ouch_big")
-			add_aua(balancing.aua_too_hard)
-		Pimple.FailReason.WRONG_THUMB:
-			SoundManager.play("ouch_small")
-			add_aua(balancing.aua_wrong_thumb)
-	_update_bar()
+	_float_text(pimple, NO_SWIPE_TEXT, TEXT_BAD)
+	SoundManager.play("ouch_small")
+	add_aua(balancing.aua_no_swipe)
 	_update_hud()
 
 
-## The mistake that crushed it: points off, big Aua, a sore spot stays.
+## The irritation went over the clean threshold: no clean pop, the combo is gone.
+func _on_pimple_irritated() -> void:
+	streak = 0
+	SoundManager.play("ouch_small")
+	_update_hud()
+
+
+## The irritation rose: the Aua meter rises along with it (a full irritation is
+## aua_full_irritation), without the shake of a sudden pain.
+func _on_pimple_hurt(amount: float) -> void:
+	add_aua(amount * balancing.aua_full_irritation, false)
+
+
+## Full irritation crushed it: points off, big Aua, a sore spot stays.
 func _on_pimple_crushed(pimple: Pimple) -> void:
-	if gripped() == pimple:
-		_bar.flash(false)
 	_clear_press(pimple)
 	_refill_wait = 0.0
 	_add_points(balancing.points_crush)
@@ -770,8 +820,8 @@ func _float_text_at(
 	label.size = label.get_minimum_size()
 	var start := anchor - Vector2(label.size.x / 2.0, label.size.y + 40.0)
 	start.x = clampf(start.x, TEXT_MARGIN, size.x - label.size.x - TEXT_MARGIN)
-	# The area of the HUD and the bar stays free of texts: rise less, or start lower.
-	var top := _bar.rect().end.y + TEXT_MARGIN
+	# The area of the HUD stays free of texts: rise less, or start lower.
+	var top := TOP_AREA + TEXT_MARGIN
 	start.y = maxf(start.y, top + TEXT_MIN_RISE)
 	var rise := minf(TEXT_RISE, start.y - top)
 	label.position = start

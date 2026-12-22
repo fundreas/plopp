@@ -1,8 +1,9 @@
 # Pickel-Plopp
 
 A small browser minigame (mainly for phones) in which the player pops pimples on a comic face with
-two thumbs: a bar says step by step which thumb pushes in (or pulls out), the pimple swells and
-pops. The mouse only works menus and swipes blackheads. Built with Godot 4 / GDScript, exported
+two thumbs: each thumb presses its side of the pimple, the head comes out slowly while both sides
+stay even, and the pimple itself shows what to do (shape, colour, arrows). The mouse only works
+menus and swipes blackheads. Built with Godot 4 / GDScript, exported
 to Web, hosted statically.
 
 ## Spec
@@ -13,8 +14,10 @@ to Web, hosted statically.
   und Ziehen" (`reports/phase3.md`), Phase 4 "Daumenarbeit" (`reports/phase4.md`; replaced the
   pressure mechanic of 3.2 and phase 3 completely), Phase 5 "Ruhiger, klarer, hübscher"
   (`reports/phase5.md`: refill pacing, unripe not grippable, fixed bar under the HUD, new look,
-  tutorial). Phases 3 to 5 were added to PLAN.md after phone tests. Phase 6 (Politur) only on
-  explicit request.
+  tutorial), Phase 6 "Fingerspitzengefühl" (`reports/phase6.md`; replaced steps, thumb bar and
+  mistake counter with continuous side pressure, progress and irritation, the pimple as the
+  display, uneven growth, a new tutorial). Phases 3 to 6 were added to PLAN.md after phone tests.
+  Phase 7 (Politur) only on explicit request.
 
 ## Engine
 
@@ -52,9 +55,12 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
   browser. `_send_mouse`/`_send_mouse_motion`/`_click_button` send real mouse events.
 - Logic-test helpers: `_grip` (thumbs 0 and 1 left and right of a pimple at whole-pixel
   positions, so travel is exact), `_thumbs_to(game, pimple, left, right)` (travel per thumb in the
-  current step's direction), `_game_step`, `_work`/`_work_messy` (a whole pimple, clean or with one
-  mistake), `_pimple_step` (a step on a pimple without a game), `_record` (signals as strings),
-  `_bar(game)`. Pimple step thumbs are rolled; tests fix them with `Pimple.set_thumbs([...])`.
+  current direction; after a section switch it measures from where the thumbs were, like the
+  game), `_press_to` (the same in side pressures, the lead included), `_calm_aim`, `_work` /
+  `_work_irritated` (a whole pimple through the game, clean or irritated), `_work_pimple` (a
+  pimple without a game), `_record` (signals as strings, without `hurt`). `QUIET` and
+  `ONLY_SQUEEZE` games grow every squeeze/pull pimple evenly; deep ones and bosses always get a
+  rolled lead: tests set `Pimple.lead` (setting it also ends a running shift).
   One suite or several: `godot --headless --path . --script res://tests/run_tests.gd --
   test_thumbs.gd` (file names as user arguments; none runs all).
 - Screenshots: `godot --path . --display-driver wayland --rendering-driver opengl3 --resolution
@@ -69,17 +75,18 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
 - `GameState` (autoload): levels (`data/levels/levels.tres`, a `LevelList`), current level,
   balancing, last result, unlocking, scene changes ("Spielen" = `start_playing()`: the tutorial
   until it was seen, then the level select). `SaveManager` (autoload): best score/stars per
-  level id and `tutorial_seen` in `user://save.json` (`{"version": 1, "levels": {...},
-  "tutorial_seen": true}`; files without the key load with it false); broken files mean a fresh
+  level id and the tutorial version last seen in `user://save.json` (`{"version": 1, "levels":
+  {...}, "tutorial_seen": 2}`; `SaveManager.TUTORIAL_VERSION` is 2 since phase 6; no key means 0,
+  phase 5's `true` means 1, so older saves get the new tutorial once); broken files mean a fresh
   start. `SoundManager` (autoload): `play(name)`, silent when `assets/sounds/<name>.(ogg|wav|mp3)`
   is missing.
 - All tuning values: `data/balancing.tres` (`Balancing`), including blackhead, deep one and boss.
-  Per-level values (id, images, counts per type, ripening factor, twitch, zones, time, star
-  thresholds): `data/levels/*.tres` (`LevelData`). No numbers for these in code. A new level is a
+  Per-level values (id, images, counts per type, uneven share and lead range, ripening factor,
+  twitch, zones, time, star thresholds): `data/levels/*.tres` (`LevelData`). No numbers for these in code. A new level is a
   .tres plus one entry in `levels.tres`, no code.
-- Thumb distances (rest, green zone, red, hold still, grip) are px in the 720 × 1280 base
-  resolution; zone edges are inclusive at the low end and exclusive at the high end ("unter 15",
-  "ab 85"). Keep them as floats, never packed in a `Vector2` (float32).
+- Thumb distances (full travel, grip) are px in the 720 × 1280 base resolution. Rule edges
+  (balance limit, too hard margin, the pop at progress 1) compare with `Pimple.EDGE` of rounding
+  room. Keep values as floats, never packed in a `Vector2` (float32).
 - `Game` drives everything through `advance(delta)` (called from `_process`); `Pimple` and the
   `Character` twitch have no clock of their own. Input goes through `Game.handle_touch(index,
   pressed, pos)`/`Game.handle_drag(index, pos)` (touch: two-thumb grip, one-finger blackhead
@@ -90,21 +97,27 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
   `project.godot`); `Game._unhandled_input` ignores mouse events with
   `device == InputEvent.DEVICE_ID_EMULATION` (made up from touches for the buttons). The Web
   build calls `preventDefault` on touch events, so the browser sends no extra mouse events.
-- `Pimple` knows no input details and owns the rules of a pimple: its step sequence
-  (`step_thumbs`, `step_motions`; motions from the type, `Balancing.deep_motions`/`boss_motions`,
-  or the level's `steps_per_pimple`), progress, mistakes, phase (`STEP`/`RETURN`) and look. The
-  game measures each thumb's travel from where it was when the grip formed, along the line to
-  the pimple, in screen space (so shake and twitch are no travel), and hands it over with
-  `set_travel(left, right, angle)`; the dwell time runs in `Pimple.advance`. Lifting the thumbs
-  is `release()`/`cancel_press()` and keeps steps and mistakes.
-- `ThumbBar` (`%ThumbBar` in `game.tscn`) only draws: `Game._update_bar()` hands it the gripped
-  pimple and the travel (`show_grip`) or nothing (`show_idle`) every frame; `Game.advance` moves
-  its animations (`advance`), steps and mistakes flash it (`flash`). It has a fixed place
-  (`ThumbBar.TOP`, under the HUD panel) and is always visible. The figure sits low enough that
-  no spawn zone (plus a touch radius) lies under HUD and bar at 720 × 1280 or taller
-  (`test_thumbs.gd` checks it). Floating texts start at the pimple and never rise into that area.
+- `Pimple` knows no input details and owns the rules of a pimple: its sections (`sections`,
+  `Balancing.Motion` per section: squeeze/pull one, deep one and boss `deep_sections` /
+  `boss_sections`), side pressures (`pressure_left/right`, 0 to 1: the thumb's travel over
+  `squeeze_full_travel`/`pull_full_travel` plus the thick side's `lead`, capped at 1),
+  `progress` (rises at most 1/`give_time` per second up to the weaker side while the sides differ
+  by at most `balance_limit`; never falls), `irritation` and `peak_irritation` (excess × rate, an
+  excess never counting for more than the travel of the thumb that causes it; full = crushed,
+  not the boss), uneven growth (`lead`) and `shifts` (the lead moves over to the other side in
+  `shift_time`). The game measures each thumb's travel from where it was when the grip formed
+  (and anew when the pimple switches from squeeze to pull), along the line to the pimple, in
+  screen space (so shake and twitch are no travel), and hands it over with
+  `set_travel(left, right, angle)`; everything time-based runs in `Pimple.advance` and is frame
+  rate independent. Lifting is `release()`/`cancel_press()`: progress stays, side pressure goes.
+- `PimpleLook` (`scripts/pimple_look.gd`, owned by each pimple) draws it: two halves as triangle
+  fans with per-vertex colours following springy displayed pressures, egg shapes, head / pore and
+  core, shine, droplet, halo, pale pressure spots, arrows (`arrows()`: big pulsing on the side
+  behind, small back arrow on the side ahead), the magnifier (`magnify`), pops, crater, smear,
+  sore spots. It never changes the rules. There is no bar: `Game.TOP_AREA` (the HUD's bottom) is
+  where floating texts stop; the figure fills the width under the HUD.
 - `Style` (`scripts/style.gd`): shared colours, rounded panel style boxes, outlined text and the
-  thumb symbol; bar, HUD, hints, pimples and tutorial use it. No image files for any of it.
+  thumb symbol; HUD, hints, pimples and tutorial use it. No image files for any of it.
 - Pacing: a round starts with `LevelData.pimples_at_start` (1); a new pimple comes when fewer
   than `max_pimples_on_screen` are active and `refill_delay` has passed since the last one
   appeared or left. Unripe pimples cannot be gripped (`Pimple.ripe`; "Noch nicht reif!", no
@@ -112,12 +125,17 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
 - Tutorial (`scenes/tutorial.tscn`, `Tutorial`): instantiates the real `game.tscn` with
   `Game.practice = true` (no clock, score, Aua, end, spawning or HUD) and places frozen pimples
   (`Pimple.frozen`) itself; `Tutorial.advance(delta)` drives game and steps like `Game.advance`.
+  Step 5 (mistakes) holds its pimple's progress until the lopsided and then the too hard reaction
+  were each seen for `SEE_TIME` while the irritation rose.
 - Pimple types are one class (`Pimple.kind`: `SQUEEZE`, `PULL`, `BLACKHEAD`, `DEEP`, `BOSS`), not
-  subclasses. Signals: `popped(clean)`, `failed(reason)`, `burst`, `crushed`, `step_done(done)`.
+  subclasses. Signals: `popped(clean)`, `failed(reason)` (blackhead only), `burst`, `crushed`,
+  `irritated` (past the clean threshold: the combo breaks), `hurt(amount)` (irritation rise; the
+  game adds `amount × aua_full_irritation` Aua), `section_done(section)`, `shifted`. The figure
+  squints (twitch image) while any irritation rises and is relieved (neutral, "Aaah…", sound
+  `relief`) after a clean pop.
   `BURST` and `CRUSHED` leave a sore spot (`is_sore()`, 15 s). `GameState.uses_mouse` (last
   press was a real mouse) picks the first-appearance hints.
-- Names that clash with Godot globals do not work as enum names (`Side` is a global enum; the
-  thumb enum is `Pimple.Thumb`).
+- Names that clash with Godot globals do not work as enum names (`Side` is a global enum).
 - Pimple positions are normalized (0 to 1) relative to the character image
   (`Character.image_rect()`). The rig (image + pimples) moves by shake offset + twitch offset.
 

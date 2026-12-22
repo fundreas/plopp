@@ -3,7 +3,7 @@ extends Resource
 ## All balancing values in one place (PLAN.md section 3.5).
 ## The values that count are the ones in data/balancing.tres.
 
-## What the thumbs do in a step (PLAN.md phase 4): push toward the pimple or pull away.
+## What the thumbs do (PLAN.md phase 6): push toward the pimple or pull away.
 enum Motion { SQUEEZE, PULL }
 
 @export_group("Ripening")
@@ -26,12 +26,12 @@ enum Motion { SQUEEZE, PULL }
 @export var aua_cry_from: float = 70.0
 
 @export_group("Points")
-## A pop without mistakes, times the combo multiplier (squeeze and pull pimples).
+## A clean pop, times the combo multiplier (squeeze and pull pimples).
 @export var points_clean: int = 100
 ## The same for the deep one and the boss.
 @export var points_deep: int = 200
 @export var points_boss: int = 500
-## A pop after mistakes gets this part of the base points, without multiplier.
+## An irritated pop gets this part of the base points, without multiplier.
 @export var messy_points_factor: float = 0.5
 ## Added when a pimple bursts by itself (negative).
 @export var points_burst: int = -50
@@ -47,42 +47,64 @@ enum Motion { SQUEEZE, PULL }
 @export var grip_max_center_distance_boss: float = 120.0
 ## ...and the fingers are at least this far apart (px).
 @export var grip_min_finger_distance: float = 100.0
-## A squeeze step needs room: the thumbs have to land at least this far apart (px).
+## A squeeze needs room: the thumbs have to land at least this far apart (px).
 @export var squeeze_min_finger_distance: float = 240.0
 ## Seconds a single finger rests on a pimple before the hint "Zwei Daumen!".
 @export var lone_finger_hint_time: float = 0.5
 
-@export_group("Thumb steps")
-## Thumb travel (px, along the line from where it went down to the pimple) below
-## which a thumb is back in its rest range.
-@export var rest_travel: float = 20.0
-## The green zone of the active thumb: from green_min (inclusive) to green_max
-## (exclusive). From green_max on it is red: pressed too hard.
-@export var green_min: float = 35.0
-@export var green_max: float = 90.0
-## The boss's narrower green zone.
-@export var boss_green_min: float = 45.0
-@export var boss_green_max: float = 85.0
-## The thumb that has to hold still makes a mistake from this travel on (either way).
-@export var still_travel: float = 45.0
-## Seconds the active marker(s) must stay in green for the step to count.
-@export var step_dwell_time: float = 0.12
-## Steps of the deep one and the boss, in order. The last step is always both thumbs.
-## (Squeeze and pull pimples take their step count from the level.)
-@export var deep_motions: Array[Motion] = [Motion.SQUEEZE, Motion.SQUEEZE, Motion.PULL, Motion.PULL]
-@export var boss_motions: Array[Motion] = [
-	Motion.SQUEEZE, Motion.SQUEEZE, Motion.SQUEEZE, Motion.PULL, Motion.PULL, Motion.PULL
-]
+@export_group("Side pressure")
+## Thumb travel (px, along the line from where it went down to the pimple) that
+## gives full side pressure (1): inward for a squeeze, outward for a pull.
+@export var squeeze_full_travel: float = 60.0
+@export var pull_full_travel: float = 90.0
+## Balanced: the side pressures differ by at most this much (the boss: less).
+## Progress only rises while balanced.
+@export var balance_limit: float = 0.3
+@export var boss_balance_limit: float = 0.2
+## Too hard: a side pressure more than this above the progress.
+@export var too_hard_margin: float = 0.4
+## Seconds the progress needs at least from 0 to 1 (it rises no faster): squeeze
+## and pull pimples; the deep one and the boss per section (squeeze, then pull).
+@export var give_time: float = 2.0
+@export var deep_give_time: float = 2.5
+@export var boss_give_time: float = 3.0
+## Sections of the deep one and the boss, in order: squeeze until the head is
+## out, then pull until it pops.
+@export var deep_sections: Array[Motion] = [Motion.SQUEEZE, Motion.PULL]
+@export var boss_sections: Array[Motion] = [Motion.SQUEEZE, Motion.PULL]
+## Where the content shifts (the thick side moves over to the other side), as a
+## share of the whole way (all sections together, 0 to 1).
+@export var deep_shifts: Array[float] = [0.7]
+@export var boss_shifts: Array[float] = [0.3, 0.75]
+## Seconds a shift takes to move the thick side over.
+@export var shift_time: float = 3.0
 
-@export_group("Mistakes")
-## Marker in the red zone.
-@export var aua_too_hard: float = 12.0
-## The thumb that should hold still moved.
-@export var aua_wrong_thumb: float = 6.0
-## The mistake that crushes a pimple (not the boss), instead of its own Aua.
-@export var mistakes_to_crush: int = 3
+@export_group("Irritation")
+## Irritation (0 to 1) rises by (excess x irritation_rate) per second while a
+## pimple is worked lopsided (excess: difference over the balance limit) or too
+## hard (excess: pressure over progress + too_hard_margin). An excess never counts
+## for more than the travel of the thumb that causes it, so the thick side of an
+## unevenly grown pimple does not hurt while its thumb rests.
+@export var irritation_rate: float = 1.5
+## It falls by this much per second while worked well and while not held.
+@export var irritation_decay: float = 0.1
+## A pop whose irritation stayed below this the whole time is clean.
+@export var clean_irritation: float = 0.333333
+## Aua for a full irritation (1): the Aua meter rises along with it.
+@export var aua_full_irritation: float = 30.0
+## At full irritation a pimple (never the boss) is crushed.
 @export var points_crush: int = -50
 @export var aua_crush: float = 15.0
+## "Schief!" and "Nicht so fest!" show the first this many times per round, once
+## the pimple has been lopsided or too hard for hint_delay seconds.
+@export var hint_count: int = 2
+@export var hint_delay: float = 0.3
+
+@export_group("Figure")
+## Seconds the figure breathes out after a clean pop ("Aaah").
+@export var relief_time: float = 1.2
+## Seconds it keeps squinting after the irritation stopped rising.
+@export var squint_hold: float = 0.25
 
 @export_group("Sore spots")
 ## Seconds a sore spot (left by a burst or crushed pimple) stays before it heals.

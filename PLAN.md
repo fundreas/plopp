@@ -183,7 +183,7 @@ Alle neuen Zahlen liegen wie bisher in `data/balancing.tres`. Sie sind Startwert
 
 ### Phase 4 – Daumenarbeit
 
-> Gebaut und getestet. Phase 5 ändert Tempo, Platz und Aussehen der Leiste, die Regel für unreife Pickel und einige Startwerte.
+> Gebaut und getestet. Phase 5 ändert Tempo, Platz und Aussehen der Leiste, die Regel für unreife Pickel und einige Startwerte. Phase 6 ersetzt Schritte, Leiste und Fehlerzähler.
 
 Rückmeldung nach dem Test von Phase 3: Zwei Finger sind richtig, aber "im richtigen Moment loslassen" bleibt langweilig, und die freie Wahl zwischen Quetschen und Ziehen ist unklar. Die Schwierigkeit soll darin liegen, **den linken und den rechten Daumen richtig zu bewegen**. Diese Phase ersetzt die Druck-Mechanik aus Abschnitt 3.2 und Phase 3 vollständig: Es gibt keinen Druckring, keine Druckzonen und kein Halten mehr, auch nicht mit der Maus.
 
@@ -272,6 +272,8 @@ Mit der Maus lassen sich Menüs bedienen und Mitesser wegwischen. Pickel brauche
 
 ### Phase 5 – Ruhiger, klarer, hübscher
 
+> Gebaut und getestet. Tempo, Reife-Regel und Tutorial-Rahmen bleiben; Phase 6 ersetzt Schritte und Daumen-Leiste.
+
 Rückmeldung vom Handy-Test der Phase 4: Die Grundidee macht Spaß, aber das Spiel ist viel zu schwer und zu stressig. Es kommen zu viele Pickel auf einmal, die Leiste springt mit dem Pickel herum, sie sieht nach Baustelle aus, und niemand erklärt, wie das Spiel geht und wann ein Pickel reif ist. Diese Phase ändert die Regeln der Daumenarbeit nicht, sondern Tempo, Platz der Leiste, Aussehen und Erklärung.
 
 **Ziel:** Man arbeitet in Ruhe an einem Pickel nach dem anderen. Schwer ist die Daumenarbeit, nicht die Menge.
@@ -334,7 +336,80 @@ Wer bei einem reifen Quetsch-Pickel zu eng ansetzt oder nur einen Daumen auflegt
 - Mit der Maus lassen sich die Daumen-Schritte nicht ausführen. Dort zeigt jeder Schritt zusätzlich "Weiter".
 - Die Hinweise beim ersten Auftauchen von Quetsch-Pickel, Zieh-Pickel und Mitesser entfallen im Spiel, das Tutorial deckt sie ab. Die für Tiefen Brocken und Boss bleiben, höchstens einer gleichzeitig.
 
-### Phase 6 – Politur
+### Phase 6 – Fingerspitzengefühl
+
+Rückmeldung vom Handy-Test der Phase 5: Man legt die Daumen an und schaut dann nur noch auf die Leiste oben und befolgt Anweisungen. Den Pickel sieht man dabei gar nicht an. Das ist nicht lustig. Was zu tun ist, soll man **am Pickel selbst** sehen, und es soll sich wie eine kleine Operation anfühlen: ruhig, genau, mit einem Pickel, der sichtbar lebt.
+
+Diese Phase ersetzt Schritte, Daumen-Leiste und Fehlerzähler aus Phase 4 und 5 vollständig. Es bleiben: der Zwei-Daumen-Griff, Quetsch- und Zieh-Pickel, Tiefer Brocken, Boss, Mitesser, Reife, wunde Stellen, das ruhige Tempo aus Phase 5 und die Trennung von Touch und Maus.
+
+**Grundidee: gleichmäßig auf beiden Seiten**
+
+Ein Pickel hat eine linke und eine rechte Seite. Jeder Daumen bearbeitet seine Seite, stufenlos: So weit der Daumen geht, so weit ist die Seite gequetscht (oder gezogen). Der Pickel geht nur auf, wenn **beide Seiten gleich weit** sind und man ihm Zeit lässt.
+
+- **Seitendruck.** Jede Seite hat einen Wert von 0 bis 1, der direkt dem Weg des Daumens folgt (nach innen beim Quetschen, nach außen beim Ziehen). Daumen zurück heißt Druck zurück. Es gibt keine Schritte und kein "Zurück!" mehr.
+- **Der Kopf kommt langsam.** Der Pickel hat einen Fortschritt von 0 bis 1 (beim Quetsch-Pickel der weiße Kopf, der herauskommt; beim Zieh-Pickel die Pore, die aufgeht, und der Kern, der hochkommt). Er steigt mit begrenztem Tempo bis zum Druck der schwächeren Seite, und nur solange beide Seiten im Gleichgewicht sind. Bei 1 ploppt er. Der Fortschritt sinkt nicht, auch nicht beim Loslassen.
+- **Schief.** Sind die Seiten zu unterschiedlich, wird der Pickel eiförmig zur stärkeren Seite hin, diese Seite läuft rot an (Farbverlauf von dort), der Kopf kommt nicht weiter und der Pickel wird gereizt.
+- **Zu fest.** Drückt man deutlich weiter, als der Kopf schon ist, wird der Pickel ebenfalls gereizt. Man drückt also, wartet, bis er nachgibt, und drückt weiter.
+- **Reizung** ersetzt den Fehlerzähler. Ein Wert von 0 bis 1, sichtbar als Röte und entzündeter Hof. Er steigt, solange man schief oder zu fest arbeitet, umso schneller, je schlimmer; er sinkt langsam, wenn man es richtig macht. Das Aua-Meter steigt mit. Bei 1 ist der Pickel zerquetscht (Punktabzug, wunde Stelle). Der Boss wird nie zerquetscht, er tut nur immer weiter weh.
+- **Sauber oder nicht.** Blieb die Reizung die ganze Zeit unter einem Drittel, ist es ein sauberer Plopp (volle Punkte mal Combo, Combo +1). Sonst halbe Punkte ohne Combo, und die Combo ist weg, sobald die Schwelle überschritten wird.
+
+**Ungleich gewachsene Pickel**
+
+Manche Pickel sind schief gewachsen: Eine Seite ist von Anfang an dicker (eiförmig), sie hat einen Vorsprung beim Seitendruck. Dann muss erst der andere Daumen nachziehen, bis der Pickel rund und symmetrisch aussieht, und danach arbeiten beide gleichmäßig weiter bis zum Plopp. Wer bei so einem Pickel einfach beide Daumen gleich bewegt, arbeitet schief.
+
+- Gesicht: etwa jeder dritte Pickel ist schief, und nur leicht. Rücken und Brust: mehr als die Hälfte, und stärker.
+- **Tiefer Brocken:** erst quetschen, bis der Kopf draußen ist, dann am selben Pickel ziehen, bis er ploppt. Unterwegs verrutscht der Inhalt einmal: Die dicke Seite wandert sichtbar auf die andere Seite, man muss nachregeln.
+- **Boss:** wie der Tiefe Brocken, gibt langsamer nach, verträgt weniger Schieflage und verrutscht mehrmals.
+
+**Der Pickel ist die Anzeige**
+
+Es gibt keine Leiste, keine Zonen, keine Marker und keine Schritt-Punkte. Alles, was man wissen muss, zeigt der Pickel, mit weichen Übergängen:
+
+- **Form.** Beide Hälften werden einzeln gezeichnet und folgen ihrem Seitendruck. Gequetscht wird eine Hälfte schmaler und wölbt sich hoch, gezogen wird sie flach und breit. Ungleich ergibt ein Ei. Symmetrisch heißt: richtig.
+- **Kopf und Kern.** Der weiße Kopf (bzw. Pore und Kern) wächst mit dem Fortschritt. Die Haut spannt und glänzt immer mehr. Kurz vor dem Plopp zittert der Pickel, und ein erstes Tröpfchen zeigt sich.
+- **Farbe.** Gesund rosarot bei guter Arbeit. Rot mit Verlauf von der überlasteten Seite bei Schieflage, rot von beiden Seiten bei zu viel Druck. Der entzündete Hof zeigt die gesamte Reizung. Wo die Daumen drücken, wird die Haut blass, wie echte Druckstellen.
+- **Pfeile am Pickel.** Die Pfeile links und rechts bleiben (nach innen bzw. außen). Die Seite, die nachziehen muss, bekommt einen großen, pulsierenden Pfeil; die Seite, die zu weit ist, einen kleinen, der zurück zeigt. Im Gleichgewicht sind beide gleich und ruhig.
+- **Lupe.** Beim Greifen wächst der Pickel weich auf etwa die doppelte Größe, damit man ihn zwischen den Daumen gut sieht. Beim Loslassen schrumpft er zurück.
+- **Bewegung.** Alles federt leicht nach (wabbelig, nicht steif). Beim Verrutschen wabert der Pickel sichtbar von einer Seite zur anderen.
+- **Plopp.** Sauber: Der Inhalt spritzt in einem Bogen heraus, der Pickel fällt in sich zusammen, kleiner Krater, der verblasst. Unsauber: kleiner, schmierig, roter Fleck. Zerquetscht: wie bisher, wunde Stelle.
+- **Die Figur spielt mit.** Sie kneift die Augen zusammen, solange die Reizung steigt, und atmet nach einem sauberen Plopp erleichtert auf (kurzes "Aaah" als Text, Soundname `relief`).
+- **Wenig Text.** Keine Wörter für jeden Handgriff. Nur bei den ersten Malen pro Runde ein kurzer Hinweis am Pickel: "Schief!", "Nicht so fest!".
+
+Die Anzeige oben ist wieder nur Aua-Meter, Punkte, Combo und Zeit. Die Figur rückt zurück nach oben und nutzt den frei gewordenen Platz.
+
+**Loslassen**
+
+Daumen abheben kostet nichts. Der Fortschritt bleibt, der Seitendruck ist weg (die Hälften federn zurück), die Reizung klingt langsam ab. Man kann neu greifen und weitermachen.
+
+**Startwerte**
+
+Alle Werte in die Balancing- bzw. Leveldaten, nach dem Handy-Test anpassen:
+
+- Voller Seitendruck: 60 px Daumenweg beim Quetschen, 90 px beim Ziehen.
+- Gleichgewicht: Unterschied der Seiten höchstens 0,3. Boss 0,2.
+- Zu fest: Seitendruck mehr als 0,4 über dem Fortschritt.
+- Nachgeben: von 0 bis 1 in mindestens 2 s. Tiefer Brocken 2,5 s je Abschnitt, Boss 3 s je Abschnitt.
+- Reizung: steigt mit (Überschreitung × 1,5) pro Sekunde, sinkt mit 0,1 pro Sekunde bei guter Arbeit und ohne Griff. Eine volle Reizung entspricht 30 Aua.
+- Schief gewachsen: Vorsprung 0,2 bis 0,35 auf dem Gesicht, 0,25 bis 0,45 auf Rücken und Brust.
+- Mindestabstand der Daumen für Quetsch-Pickel und die Zielkreise bleiben wie in Phase 5.
+- Punkte wie bisher: sauber 100 / 200 / 500 mal Combo, unsauber die Hälfte, zerquetscht −50, wunde Stelle berührt −100.
+- Anzahl und Nachschub je Level so, dass eine ruhige Runde wieder 60 bis 90 s dauert.
+
+**Tutorial**
+
+Das Tutorial wird für die neue Spielweise neu geschrieben, gleicher Rahmen wie in Phase 5 (Gesicht, nichts zu verlieren, Geister-Daumen, "Überspringen"):
+
+1. Reif oder nicht (wie bisher).
+2. Greifen: beide Daumen neben den Pickel. "Schau auf den Pickel."
+3. Gleichmäßig quetschen: "Drück mit beiden Daumen langsam und gleich fest. Warte, bis der Kopf kommt."
+4. Schief gewachsen: ein eiförmiger Pickel. "Der ist schief. Zieh erst mit dem anderen Daumen nach, bis er rund ist."
+5. Was schiefgeht: Man soll einmal absichtlich schief und einmal zu fest drücken und sieht die Röte. "Rot heißt: Es tut weh."
+6. Zieh-Pickel: dasselbe nach außen.
+7. Mitesser, wunde Stelle, Ausblick auf die dicken Brocken (wie bisher).
+
+Wer das Tutorial der Phase 5 schon gesehen hat, bekommt das neue einmal.
+
+### Phase 7 – Politur
 
 - Echte Sounds (eigene Jammer-Aufnahmen, Plopp-Geräusche), Lautstärke-/Stumm-Schalter.
 - Vibration am Handy bei Plopp (falls vom Browser unterstützt).
@@ -445,6 +520,6 @@ scripts/
 5. Menü und Ergebnis-Screen, Szenenwechsel.
 6. Effekte und Feinschliff für Phase 1.
 7. Web-Export einrichten und prüfen.
-8. Erst danach und nur auf ausdrücklichen Wunsch: Phase 2, dann Phase 3, dann Phase 4, dann Phase 5, dann Phase 6.
+8. Erst danach und nur auf ausdrücklichen Wunsch: Phase 2, dann Phase 3, dann Phase 4, dann Phase 5, dann Phase 6, dann Phase 7.
 
 Nach jedem Schritt prüfen, dass das Projekt fehlerfrei lädt (`godot --headless --import` bzw. Start der Hauptszene). Am Ende von Phase 1 kurz zusammenfassen, was umgesetzt wurde, welche Balancing-Werte gewählt wurden und was ich zum Austauschen des Gesichts tun muss.

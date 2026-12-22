@@ -1,7 +1,9 @@
 class_name Character
 extends Control
 ## The figure (face, back or chest): shows the mood for the Aua level, shakes on
-## pain, twitches sideways on levels that want it, and holds the pimples. Positions
+## pain, twitches sideways on levels that want it, and holds the pimples. It plays
+## along (phase 6): it squints (the twitch image) while a pimple's irritation rises
+## and breathes out after a clean pop (neutral image, a short swell). Positions
 ## use normalized image coordinates (0 to 1), so a new image with the same aspect
 ## ratio needs no code change (PLAN.md 5.2).
 
@@ -9,6 +11,8 @@ enum Mood { NEUTRAL, TWITCH, CRY }
 
 const SHAKE_TIME := 0.3
 const SHAKE_STRENGTH := 14.0
+## How much the figure swells when it breathes out with relief.
+const RELIEF_SWELL := 0.025
 const ZONE_COLORS: Array[Color] = [
 	Color(0.2, 0.5, 1.0),
 	Color(0.1, 0.75, 0.3),
@@ -20,6 +24,10 @@ const ZONE_COLORS: Array[Color] = [
 var mood: Mood = Mood.NEUTRAL
 ## Seconds the face still cries after a scream, whatever the Aua level says.
 var scream_left: float = 0.0
+## Seconds it still squints (twitch image, or cry if the mood is cry).
+var squint_left: float = 0.0
+## Seconds it still breathes out with relief (neutral image).
+var relief_left: float = 0.0
 var debug_overlay_visible: bool = false
 
 ## Current sideways offset of a twitch (the pimples move with it).
@@ -53,6 +61,8 @@ func setup(level: LevelData, balancing: Balancing, rng: RandomNumberGenerator) -
 	_face.texture = level.image_neutral
 	mood = Mood.NEUTRAL
 	scream_left = 0.0
+	squint_left = 0.0
+	relief_left = 0.0
 	twitch_offset = Vector2.ZERO
 	_twitch_time = -1.0
 	if has_twitch():
@@ -78,10 +88,15 @@ func next_twitch_in() -> float:
 
 ## Moves the scream and the twitch forward. The game calls this from its advance().
 func advance(delta: float) -> void:
-	if scream_left > 0.0:
-		scream_left = maxf(scream_left - delta, 0.0)
-		if scream_left == 0.0:
-			_show_mood()
+	var shown := shown_mood()
+	scream_left = maxf(scream_left - delta, 0.0)
+	squint_left = maxf(squint_left - delta, 0.0)
+	var breathing := relief_left > 0.0
+	relief_left = maxf(relief_left - delta, 0.0)
+	if shown_mood() != shown:
+		_show_mood()
+	if breathing:
+		_update_rig()
 	if not has_twitch():
 		return
 	if is_twitching():
@@ -137,9 +152,30 @@ func scream(seconds: float) -> void:
 	_show_mood()
 
 
-## The image on screen: the cry while screaming, else the one for the mood.
+## Squints for at least `seconds` (a pimple's irritation is rising); ends relief.
+func squint(seconds: float) -> void:
+	squint_left = maxf(squint_left, seconds)
+	relief_left = 0.0
+	_show_mood()
+
+
+## Breathes out with relief for `seconds` (a clean pop).
+func relieve(seconds: float) -> void:
+	relief_left = seconds
+	squint_left = 0.0
+	_show_mood()
+
+
+## The image on screen: the cry while screaming; squinting (at least the twitch
+## image); neutral while relieved; else the one for the mood.
 func shown_mood() -> Mood:
-	return Mood.CRY if scream_left > 0.0 else mood
+	if scream_left > 0.0:
+		return Mood.CRY
+	if squint_left > 0.0:
+		return Mood.CRY if mood == Mood.CRY else Mood.TWITCH
+	if relief_left > 0.0:
+		return Mood.NEUTRAL
+	return mood
 
 
 func _show_mood() -> void:
@@ -172,9 +208,15 @@ func _set_shake_offset(offset: Vector2) -> void:
 	_update_rig()
 
 
-## Shake and twitch both move the rig (image and pimples) and add up.
+## Shake and twitch both move the rig (image and pimples) and add up; relief
+## swells it a little around its middle, once.
 func _update_rig() -> void:
-	_rig.position = _shake_offset + twitch_offset
+	var swell := 0.0
+	if relief_left > 0.0 and _balancing:
+		var t := 1.0 - relief_left / maxf(_balancing.relief_time, 0.001)
+		swell = RELIEF_SWELL * sin(PI * t)
+	_rig.scale = Vector2.ONE * (1.0 + swell)
+	_rig.position = _shake_offset + twitch_offset - size * swell / 2.0
 
 
 func toggle_debug_overlay() -> void:

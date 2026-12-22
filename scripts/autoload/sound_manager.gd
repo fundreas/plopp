@@ -1,6 +1,6 @@
 extends Node
-## Plays sounds by name (PLAN.md 5.3): pop, ouch_small, ouch_big, fail, win, and
-## scream (a sore spot touched, phase 4).
+## Plays sounds by name (PLAN.md 5.3): pop, ouch_small, ouch_big, fail, win,
+## scream (a sore spot touched, phase 4) and relief (after a clean pop, phase 6).
 ## The file is looked up as assets/sounds/<name>.ogg, .wav or .mp3. If there is
 ## none, play() does nothing, without an error, so recordings can be dropped in later.
 

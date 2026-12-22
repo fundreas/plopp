@@ -75,46 +75,61 @@ func _test_save_broken_files() -> void:
 	reset_save()
 
 
-## "tutorial_seen" in the save file (phase 5); files from before still load.
+## "tutorial_seen" in the save file: the version of the tutorial last seen (phase
+## 6 rewrote it: 2). Files from before phase 5 have none, phase 5 wrote `true`:
+## both get the new tutorial once. Everything else in them still loads.
 func _test_save_tutorial_seen() -> void:
 	reset_save()
 	_check(not SaveManager.tutorial_seen(), "fresh: tutorial not seen")
-	# A save from phase 4: no "tutorial_seen".
-	var old := '{"version": 1, "levels": {"face": {"best_score": 2350, "best_stars": 2}}}'
-	var file := FileAccess.open(TEST_SAVE_PATH, FileAccess.WRITE)
-	file.store_string(old)
-	file.close()
-	SaveManager.reload()
-	_check_eq(SaveManager.best_score("face"), 2350, "old save: best score loads")
-	_check_eq(SaveManager.best_stars("face"), 2, "old save: stars load")
-	_check(GameState.is_unlocked(1), "old save: Rücken stays open")
-	_check(not SaveManager.tutorial_seen(), "old save: tutorial not seen yet")
-	SaveManager.set_tutorial_seen()
-	SaveManager.reload()
-	_check(SaveManager.tutorial_seen(), "seen after set_tutorial_seen, also after reload")
-	_check_eq(SaveManager.best_score("face"), 2350, "seen: the levels are kept")
+	_check_eq(SaveManager.TUTORIAL_VERSION, 2, "the phase 6 tutorial is version 2")
+	for old: String in [
+		'{"version": 1, "levels": {"face": {"best_score": 2350, "best_stars": 2}}}',
+		(
+			'{"version": 1, "levels": {"face": {"best_score": 2350, "best_stars": 2}},'
+			+ ' "tutorial_seen": true}'
+		),
+	]:
+		var file := FileAccess.open(TEST_SAVE_PATH, FileAccess.WRITE)
+		file.store_string(old)
+		file.close()
+		SaveManager.reload()
+		var name := "phase 5 save" if old.contains("true") else "phase 4 save"
+		_check_eq(SaveManager.best_score("face"), 2350, "%s: best score loads" % name)
+		_check_eq(SaveManager.best_stars("face"), 2, "%s: stars load" % name)
+		_check(GameState.is_unlocked(1), "%s: Rücken stays open" % name)
+		_check(not SaveManager.tutorial_seen(), "%s: the new tutorial is not seen yet" % name)
+		SaveManager.set_tutorial_seen()
+		SaveManager.reload()
+		_check(SaveManager.tutorial_seen(), "%s: seen once shown, also after reload" % name)
+		_check_eq(SaveManager.best_score("face"), 2350, "%s: the levels are kept" % name)
 	SaveManager.record("back", 900, 1)
 	SaveManager.reload()
 	_check(SaveManager.tutorial_seen(), "a new result keeps seen")
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(TEST_SAVE_PATH))
-	_check(data is Dictionary and data.get("tutorial_seen") == true, "file has tutorial_seen")
+	_check(data is Dictionary and data.get("tutorial_seen") == 2.0, "file has tutorial_seen 2")
 	_check(data is Dictionary and data.get("version") == 1, "file version stays 1")
 	for text: String in [
 		'{"version": 1, "levels": {}, "tutorial_seen": "yes"}',
 		'{"version": 1, "levels": {}, "tutorial_seen": 1}',
 		'{"version": 1, "levels": {}, "tutorial_seen": false}',
-		'{"version": 2, "levels": {}, "tutorial_seen": true}',
+		'{"version": 1, "levels": {}, "tutorial_seen": true}',
+		'{"version": 1, "levels": {}, "tutorial_seen": -3}',
+		'{"version": 2, "levels": {}, "tutorial_seen": 2}',
 	]:
-		file = FileAccess.open(TEST_SAVE_PATH, FileAccess.WRITE)
+		var file := FileAccess.open(TEST_SAVE_PATH, FileAccess.WRITE)
 		file.store_string(text)
 		file.close()
 		SaveManager.reload()
 		_check(not SaveManager.tutorial_seen(), "%s: not seen" % text)
-	file = FileAccess.open(TEST_SAVE_PATH, FileAccess.WRITE)
-	file.store_string('{"version": 1, "levels": {}, "tutorial_seen": true}')
-	file.close()
-	SaveManager.reload()
-	_check(SaveManager.tutorial_seen(), "seen read back")
+	for text: String in [
+		'{"version": 1, "levels": {}, "tutorial_seen": 2}',
+		'{"version": 1, "levels": {}, "tutorial_seen": 3}',
+	]:
+		var file := FileAccess.open(TEST_SAVE_PATH, FileAccess.WRITE)
+		file.store_string(text)
+		file.close()
+		SaveManager.reload()
+		_check(SaveManager.tutorial_seen(), "%s: seen" % text)
 	reset_save()
 
 
@@ -163,12 +178,13 @@ func _test_routed_one_finger() -> void:
 	game.free()
 
 
-## Two real thumbs (two touch indices) work a squeeze pimple: left step, back, both.
+## Two real thumbs (two touch indices) work a squeeze pimple, calmly and evenly,
+## until it pops clean.
 func _test_routed_squeeze() -> void:
 	var game := await _quiet_game()
 	var pimple := game.spawn_pimple()
 	pimple.set_stage(Pimple.State.RIPE)
-	pimple.set_thumbs([Pimple.Thumb.LEFT])
+	pimple.lead = 0.0
 	var pos := pimple.global_position.round()
 	pimple.global_position = pos
 	var left := pos - Vector2(150, 0)
@@ -176,32 +192,35 @@ func _test_routed_squeeze() -> void:
 	await _send_touch(0, true, left)
 	await _send_touch(1, true, right)
 	_check(game.gripped() == pimple, "routed: two thumbs grip the pimple")
-	_check(not _bar(game).is_idle(), "routed: the bar shows the step")
-	for step in [20.0, 40.0, 62.0]:
-		await _send_drag(0, left + Vector2(step, 0), Vector2(20, 0))
-	_check(absf(game.thumb_travel().x - 62.0) < 0.01, "routed: left travel 62")
-	game.advance(HOLD)
-	_check_eq(pimple.steps_done, 1, "routed: left step done")
-	await _send_drag(0, left, Vector2(-62, 0))
-	_check_eq(pimple.phase, Pimple.Phase.STEP, "routed: back to rest")
-	for step in [30.0, 62.0]:
-		await _send_drag(0, left + Vector2(step, 0), Vector2(30, 0))
-		await _send_drag(1, right - Vector2(step, 0), Vector2(-30, 0))
-	game.advance(HOLD)
-	_check_eq(pimple.state, Pimple.State.POPPED, "routed: both thumbs pop it")
+	var at := [left, right]
+	var events := _record(pimple)
+	var time := 0.0
+	while pimple.state == Pimple.State.PRESSING and time < 8.0:
+		var want := _calm_aim(pimple) * pimple.full_travel()
+		var next := [left + Vector2(want, 0), right - Vector2(want, 0)]
+		await _send_drag(0, next[0], next[0] - at[0])
+		await _send_drag(1, next[1], next[1] - at[1])
+		at = next
+		for i in 6:
+			game.advance(FRAME)
+		time += 6 * FRAME
+	_check(absf(game.thumb_travel().x) < 0.01, "routed: grip over with the pop")
+	_check_eq(events, ["popped clean"], "routed: squeezed to a clean pop")
+	_check(time >= _balancing.give_time - 0.1, "routed: it took its time (%.1f s)" % time)
 	_check_eq(game.score, 100, "routed squeeze scores 100")
-	await _send_touch(1, false, right)
-	await _send_touch(0, false, left)
-	_check(_bar(game).is_idle(), "routed: bar idle again")
+	await _send_touch(1, false, at[1])
+	await _send_touch(0, false, at[0])
+	_check(not game.is_holding(), "routed: let go")
 	game.free()
 
 
-## A pull pimple with other touch indices, thumbs on a slight slant.
+## An unevenly grown pull pimple with other touch indices, thumbs on a slight
+## slant: the thin side pulls first until it is round, then both, and it pops clean.
 func _test_routed_pull() -> void:
 	var game := await _quiet_game()
 	var pimple := game.spawn_pimple(Pimple.Kind.PULL)
 	pimple.set_stage(Pimple.State.RIPE)
-	pimple.set_thumbs([Pimple.Thumb.RIGHT])
+	pimple.lead = 0.4
 	var pos := pimple.global_position.round()
 	pimple.global_position = pos
 	var left := pos + Vector2(-80, 20)
@@ -209,21 +228,34 @@ func _test_routed_pull() -> void:
 	await _send_touch(5, true, right)
 	await _send_touch(3, true, left)
 	_check(game.gripped() == pimple, "routed: pull pimple gripped")
-	var out := pos.direction_to(right)
-	for step in [30.0, 60.0]:
-		await _send_drag(5, right + out * step, out * 30.0)
-	_check(absf(game.thumb_travel().y - 60.0) < 0.01, "routed: right pulled out 60")
-	game.advance(HOLD)
-	_check_eq(pimple.steps_done, 1, "routed: right step done")
-	await _send_drag(5, right, -out * 60.0)
+	_check(pimple.lopsided, "routed: uneven, lopsided at the start")
 	var out_left := pos.direction_to(left)
-	await _send_drag(3, left + out_left * 60.0, out_left * 60.0)
-	await _send_drag(5, right + out * 60.0, out * 60.0)
-	game.advance(HOLD)
-	_check_eq(pimple.state, Pimple.State.POPPED, "routed: pulled out")
+	var out_right := pos.direction_to(right)
+	var full := pimple.full_travel()
+	var at := [left, right]
+	# Catch up: only the thin (right) side.
+	for share: float in [0.15, 0.3, 0.4]:
+		var next: Vector2 = right + out_right * share * full
+		await _send_drag(5, next, next - at[1])
+		at[1] = next
+	_check(absf(game.thumb_travel().y - 0.4 * full) < 0.05, "routed: right pulled out")
+	_check(not pimple.lopsided, "routed: round now")
+	var events := _record(pimple)
+	var time := 0.0
+	while pimple.state == Pimple.State.PRESSING and time < 8.0:
+		var want := _calm_aim(pimple)
+		var next_left: Vector2 = left + out_left * maxf(want - 0.4, 0.0) * full
+		var next_right: Vector2 = right + out_right * want * full
+		await _send_drag(3, next_left, next_left - at[0])
+		await _send_drag(5, next_right, next_right - at[1])
+		at = [next_left, next_right]
+		for i in 6:
+			game.advance(FRAME)
+		time += 6 * FRAME
+	_check_eq(events, ["popped clean"], "routed: uneven pull pimple popped clean")
 	_check_eq(game.score, 100, "routed pull scores 100")
-	await _send_touch(3, false, left)
-	await _send_touch(5, false, right)
+	await _send_touch(3, false, at[0])
+	await _send_touch(5, false, at[1])
 	game.free()
 
 

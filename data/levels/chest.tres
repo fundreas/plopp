@@ -12,13 +12,15 @@ title = "Brust"
 image_neutral = ExtResource("2_neutral")
 image_twitch = ExtResource("3_twitch")
 image_cry = ExtResource("4_cry")
-squeeze_count = 5
-pull_count = 5
-steps_per_pimple = 3
+squeeze_count = 4
+pull_count = 4
 blackhead_count = 3
 deep_count = 2
 boss_count = 1
 ripen_time_factor = 0.75
+uneven_share = 0.6
+uneven_lead_min = 0.45
+uneven_lead_max = 0.6
 spawn_zones = Dictionary[String, Rect2]({
 "Oberbrust": Rect2(0.24, 0.44, 0.52, 0.07),
 "Linke Brust": Rect2(0.18, 0.53, 0.25, 0.12),
@@ -30,4 +32,4 @@ pimples_at_start = 1
 max_pimples_on_screen = 3
 refill_delay = 2.0
 time_limit = 120.0
-star_thresholds = PackedInt32Array(1700, 3400, 5100)
+star_thresholds = PackedInt32Array(1500, 3000, 4500)

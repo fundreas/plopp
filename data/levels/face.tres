@@ -14,11 +14,13 @@ image_twitch = ExtResource("3_twitch")
 image_cry = ExtResource("4_cry")
 squeeze_count = 5
 pull_count = 5
-steps_per_pimple = 2
 blackhead_count = 2
 deep_count = 0
 boss_count = 1
 ripen_time_factor = 1.0
+uneven_share = 0.33
+uneven_lead_min = 0.35
+uneven_lead_max = 0.45
 spawn_zones = Dictionary[String, Rect2]({
 "Stirn": Rect2(0.33, 0.29, 0.34, 0.055),
 "Linke Wange": Rect2(0.2, 0.6, 0.16, 0.12),

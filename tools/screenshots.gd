@@ -1,26 +1,32 @@
 extends SceneTree
-## Saves screenshots of the main states for review. Needs a real window, e.g. on Weston:
+## Saves screenshots of the main states for review (phase 6: every state of the
+## pimple with the thumbs drawn as circles). Needs a real window, e.g. on Weston:
 ##   godot --path . --display-driver wayland --rendering-driver opengl3 \
-##       --resolution 720x1280 --script tools/screenshots.gd -- reports/phase5
+##       --resolution 720x1280 --script tools/screenshots.gd -- reports/phase6
 ## The last argument is the output prefix (default: reports/shot).
 ##
 ## Game scripts are only touched through untyped variables: a --script main loop is
 ## compiled before the autoloads exist, so naming Game or GameState here would not compile.
 ## The save file is redirected to user://screenshot_save.json and deleted at the end.
 
-# Pimple.State, Pimple.Kind, Pimple.Thumb and Game.EndReason values.
+# Pimple.State, Pimple.Kind and Game.EndReason values.
 const UNRIPE := 0
 const RIPE := 1
 const OVERRIPE := 2
+const PRESSING := 3
+const POPPED := 4
 const SQUEEZE := 0
 const PULL := 1
 const BLACKHEAD := 2
 const DEEP := 3
 const BOSS := 4
-const LEFT := 0
-const RIGHT := 1
 const DONE := 0
 const FLED := 2
+## Thumbs as drawn in the shots: a thumb's contact area (10 mm), and how far
+## apart (px) a hand puts them around a pimple to squeeze and to pull.
+const THUMB_RADIUS := 50.0
+const SQUEEZE_SPREAD := 280.0
+const PULL_SPREAD := 200.0
 const SAVE_PATH := "user://screenshot_save.json"
 
 var _prefix := "reports/shot"
@@ -64,9 +70,10 @@ func _run() -> void:
 	await _shoot("level_select")
 
 	await _shoot_levels()
-	await _shoot_face()
-	await _shoot_back()
-	await _shoot_chest()
+	await _shoot_states()
+	await _shoot_game_moments()
+	await _shoot_types()
+	await _shoot_moods()
 	await _shoot_tutorial()
 
 	_game_state.current_index = 0
@@ -90,7 +97,7 @@ func _run() -> void:
 	quit.call_deferred()
 
 
-## Each level a few seconds into a round, as it comes: HUD, idle bar, pimples.
+## Each level a few seconds into a round, as it comes: HUD, pimples.
 func _shoot_levels() -> void:
 	for index in 3:
 		var game = await _start_level(index, 21 + index)
@@ -100,86 +107,437 @@ func _shoot_levels() -> void:
 		await _shoot(["face", "back", "chest"][index] + "_game")
 
 
-## Gesicht: the idle bar, the bar in every state for squeeze and pull, the
-## ripeness stages, the gripped ring, target circles, pops, the blackhead swipe,
-## the moods.
-func _shoot_face() -> void:
-	var game = await _start_level(0, 3)
-	# Three steps instead of the face's two, so the bar shows a left, a right and a both step.
-	var pimples: Array = _spawn(game, [SQUEEZE, PULL, BLACKHEAD], 3)
-	pimples[0].set_stage(RIPE)
-	pimples[1].set_stage(RIPE)
-	pimples[0].global_position = Vector2(360, 900)
-	pimples[1].global_position = Vector2(360, 620)
-	pimples[2].global_position = Vector2(190, 1040)
-	game.advance(0.05)
-	await _frames(4)
-	await _shoot("bar_idle")
+## A held pimple in a given state, drawn as it looks with the thumbs on it: the
+## rules stand still (only the look moves), the thumbs are drawn as circles.
+## `case`: kind, lead, section, progress, irritation, left and right side pressure.
+func _hold_state(game, at: Vector2, case: Dictionary, spread: float = 0.0) -> Array[Vector2]:
+	var pimple = game.spawn_pimple(case.get("kind", SQUEEZE))
+	pimple.set_stage(RIPE)
+	pimple.frozen = true
+	pimple.global_position = at
+	pimple.lead = case.get("lead", 0.0)
+	pimple.begin_press()
+	pimple.section = case.get("section", 0)
+	pimple.progress = case.get("progress", 0.0)
+	pimple.irritation = case.get("irritation", 0.0)
+	pimple.peak_irritation = pimple.irritation
+	var full: float = pimple.full_travel()
+	var pull: bool = pimple.current_motion() == PULL
+	var left: float = maxf(case.get("left", 0.0) - maxf(pimple.lead, 0.0), 0.0) * full
+	var right: float = maxf(case.get("right", 0.0) - maxf(-pimple.lead, 0.0), 0.0) * full
+	pimple.set_travel(left, right, 0.0)
+	for i in 150:
+		pimple.look().advance(pimple, 1.0 / 60.0)
+	pimple.queue_redraw()
+	if spread <= 0.0:
+		spread = PULL_SPREAD if pull else SQUEEZE_SPREAD
+	var way := -1.0 if pull else 1.0
+	return [
+		at + Vector2(-spread / 2.0 + way * left, 0), at + Vector2(spread / 2.0 - way * right, 0)
+	]
 
-	await _shoot_bar(game, pimples[0], "squeeze", 320.0)
-	await _shoot_bar(game, pimples[1], "pull", 180.0)
 
-	var blackhead = pimples[2]
-	var start: Vector2 = blackhead.global_position
-	game.handle_touch(0, true, start)
-	game.handle_drag(0, start + Vector2(55, -20))
-	game.advance(0.0)
-	await _frames(2)
-	await _shoot("blackhead_swipe")
-	game.handle_drag(0, start + Vector2(100, -30))
-	game.handle_touch(0, false, start + Vector2(100, -30))
-	await _frames(50)
-	_clear_texts(game)
+## Up to five held states in a column down the middle of the face, with captions.
+func _column(game, cases: Array, shot_name: String) -> void:
 	_free_all(game)
-
-	# The three stages of both types side by side, no captions: what does a
-	# first-time player see?
-	var row := 0
-	for kind in [SQUEEZE, PULL]:
-		var column := 0
-		for stage in [UNRIPE, RIPE, OVERRIPE]:
-			var one = game.spawn_pimple(kind)
-			one.set_stage(stage)
-			one.frozen = true
-			one.global_position = Vector2(170 + column * 190, 640 + row * 230)
-			column += 1
-		row += 1
+	var marks: Array[Vector2] = []
+	_captions = []
+	for i in cases.size():
+		var at := Vector2(360, 390 + i * 185)
+		marks.append_array(_hold_state(game, at, cases[i]))
+		_captions.append([at + Vector2(0, 92), cases[i].get("caption", "")])
 	_clear_texts(game)
-	game.advance(0.5)
+	_mark_fingers(marks)
 	await _frames(3)
-	await _shoot("ripeness")
-	# The short pop-up when one turns ripe.
-	_free_all(game)
-	var ripening = game.spawn_pimple(SQUEEZE)
-	ripening.set_stage(UNRIPE)
-	ripening.global_position = Vector2(360, 760)
-	while ripening.state == UNRIPE:
-		game.advance(0.05)
-	game.advance(0.1)
-	await _frames(2)
-	await _shoot("ripe_pop")
+	await _shoot(shot_name)
+	_mark_fingers([])
+	_captions = []
 	_free_all(game)
 
-	# The gripped pimple's ring, a neighbour without one.
+
+## Up to six held states in two columns (thumbs a little closer: 250 px).
+func _grid(game, cases: Array, shot_name: String) -> void:
+	_free_all(game)
+	var marks: Array[Vector2] = []
+	_captions = []
+	for i in cases.size():
+		var at := Vector2(185 + (i % 2) * 350, 440 + (i / 2) * 270)
+		var pull: bool = cases[i].get("kind", SQUEEZE) == PULL
+		marks.append_array(_hold_state(game, at, cases[i], 180.0 if pull else 250.0))
+		_captions.append([at + Vector2(0, 105), cases[i].get("caption", "")])
+	_clear_texts(game)
+	_mark_fingers(marks)
+	await _frames(3)
+	await _shoot(shot_name)
+	_mark_fingers([])
+	_captions = []
+	_free_all(game)
+
+
+## Every state of the pimple, held, with the thumbs on it.
+func _shoot_states() -> void:
+	var game = await _start_level(0, 3)
+	_spawn(game, [])
+	for kind in [SQUEEZE, PULL]:
+		var cases: Array = []
+		for progress in [0.0, 0.25, 0.5, 0.75, 0.95]:
+			var press: float = minf(progress + 0.2, 1.0)
+			(
+				cases
+				. append(
+					{
+						"kind": kind,
+						"progress": progress,
+						"left": press,
+						"right": press,
+						"caption": "%d %%" % roundi(progress * 100),
+					}
+				)
+			)
+		await _column(game, cases, ["squeeze", "pull"][kind] + "_progress")
+	await _grid(
+		game,
+		[
+			{"left": 0.45, "right": 0.1, "progress": 0.05, "caption": "schief links, leicht"},
+			{"left": 0.1, "right": 0.45, "progress": 0.05, "caption": "schief rechts, leicht"},
+			{"left": 0.65, "right": 0.05, "progress": 0.05, "caption": "schief links, stark"},
+			{"left": 0.05, "right": 0.65, "progress": 0.05, "caption": "schief rechts, stark"},
+			{
+				"kind": PULL,
+				"left": 0.6,
+				"right": 0.1,
+				"progress": 0.05,
+				"caption": "Zieh: schief links"
+			},
+			{"left": 0.8, "right": 0.8, "progress": 0.1, "caption": "zu fest"},
+		],
+		"lopsided_too_hard"
+	)
+	var irritation: Array = []
+	for level in [0.15, 0.35, 0.6, 0.9]:
+		(
+			irritation
+			. append(
+				{
+					"left": 0.45,
+					"right": 0.45,
+					"progress": 0.3,
+					"irritation": level,
+					"caption": "Reizung %d %%" % roundi(level * 100),
+				}
+			)
+		)
+	await _grid(game, irritation, "irritation")
+	await _grid(
+		game,
+		[
+			{"lead": 0.4, "caption": "schief gewachsen, Ruhe"},
+			{"lead": 0.4, "left": 0.4, "right": 0.0, "caption": "gegriffen"},
+			{"lead": 0.4, "left": 0.4, "right": 0.25, "caption": "holt auf"},
+			{"lead": 0.4, "left": 0.45, "right": 0.45, "progress": 0.2, "caption": "rund"},
+			{
+				"kind": PULL,
+				"lead": -0.4,
+				"left": 0.0,
+				"right": 0.4,
+				"caption": "Zieh, schief gewachsen"
+			},
+			{
+				"kind": PULL,
+				"lead": -0.4,
+				"left": 0.45,
+				"right": 0.45,
+				"progress": 0.2,
+				"caption": "Zieh, rund"
+			},
+		],
+		"uneven"
+	)
+	# Not held: an uneven one at rest shows which side must catch up.
+	await _column(
+		game,
+		[
+			{"progress": 0.9, "left": 1.0, "right": 1.0, "caption": "gleich ploppt er"},
+			{
+				"kind": PULL,
+				"progress": 0.92,
+				"left": 1.0,
+				"right": 1.0,
+				"caption": "Zieh: gleich ploppt er"
+			},
+		],
+		"before_pop"
+	)
+	await _column(
+		game,
+		[
+			{
+				"kind": DEEP,
+				"progress": 0.4,
+				"left": 0.6,
+				"right": 0.6,
+				"caption": "Brocken: quetschen"
+			},
+			{
+				"kind": DEEP,
+				"section": 1,
+				"progress": 0.3,
+				"left": 0.5,
+				"right": 0.5,
+				"caption": "Brocken: ziehen"
+			},
+			{"kind": BOSS, "progress": 0.4, "left": 0.55, "right": 0.55, "caption": "Boss"},
+			{
+				"kind": BOSS,
+				"section": 1,
+				"progress": 0.5,
+				"left": 0.7,
+				"right": 0.7,
+				"irritation": 0.5,
+				"caption": "Boss, gereizt"
+			},
+		],
+		"deep_boss"
+	)
+	await _shoot_shift(game)
+	await _shoot_magnifier(game)
+
+
+## The deep one's shift: the thick side moves over, thumbs held where they were.
+func _shoot_shift(game) -> void:
+	_free_all(game)
+	var deep = game.spawn_pimple(DEEP)
+	deep.set_stage(RIPE)
+	deep.frozen = true
+	deep.global_position = Vector2(360, 700)
+	game.advance(0.0)
+	_clear_texts(game)
+	deep.lead = 0.4
+	_fingers(game, deep.global_position, SQUEEZE_SPREAD, 0.0)
+	var left: Vector2 = deep.global_position - Vector2(SQUEEZE_SPREAD / 2.0, 0)
+	var right: Vector2 = deep.global_position + Vector2(SQUEEZE_SPREAD / 2.0, 0)
+	# Through the squeeze section, then pull to the shift.
+	var marks: Array[Vector2] = [left, right]
+	var time := 0.0
+	while deep.section == 0 and time < 20.0:
+		var aim: float = minf(maxf(deep.progress + 0.25, 0.4), 1.05)
+		marks = _move_to(game, deep, left, right, aim)
+		game.advance(1.0 / 60.0)
+		time += 1.0 / 60.0
+	left = marks[0]
+	right = marks[1]
+	while deep.shifts.size() > 0 and time < 40.0:
+		var aim: float = minf(maxf(deep.progress + 0.25, absf(deep.lead)), 1.05)
+		marks = _move_to(game, deep, left, right, aim)
+		game.advance(1.0 / 60.0)
+		time += 1.0 / 60.0
+	_clear_texts(game)
+	_mark_fingers(marks)
+	await _frames(2)
+	await _shoot("deep_shift_start")
+	for i in roundi(1.5 * 60):
+		game.advance(1.0 / 60.0)
+	_clear_texts(game)
+	await _frames(2)
+	await _shoot("deep_shift_middle")
+	for i in roundi(1.5 * 60):
+		game.advance(1.0 / 60.0)
+	_clear_texts(game)
+	await _frames(2)
+	await _shoot("deep_shift_after")
+	_mark_fingers([])
+	_lift(game, deep.global_position)
+	_free_all(game)
+
+
+## Moves thumbs 0 and 1 (down at `left` and `right` when the current section
+## started) so both sides get side pressure `aim`; returns where they are.
+func _move_to(game, pimple, left: Vector2, right: Vector2, aim: float) -> Array[Vector2]:
+	var full: float = pimple.full_travel()
+	var way := 1.0 if pimple.current_motion() == SQUEEZE else -1.0
+	var travel_left: float = maxf(aim - maxf(pimple.lead, 0.0), 0.0) * full
+	var travel_right: float = maxf(aim - maxf(-pimple.lead, 0.0), 0.0) * full
+	var a := left + Vector2(way * travel_left, 0)
+	var b := right - Vector2(way * travel_right, 0)
+	game.handle_drag(0, a)
+	game.handle_drag(1, b)
+	return [a, b]
+
+
+## The gripped pimple next to the same kind resting, through the real game.
+func _shoot_magnifier(game) -> void:
+	_free_all(game)
+	var rest = game.spawn_pimple(SQUEEZE)
+	rest.set_stage(RIPE)
+	rest.frozen = true
+	rest.global_position = Vector2(170, 560)
+	rest.lead = 0.0
+	var held = game.spawn_pimple(SQUEEZE)
+	held.set_stage(RIPE)
+	held.frozen = true
+	held.global_position = Vector2(470, 760)
+	held.lead = 0.0
+	var pull_rest = game.spawn_pimple(PULL)
+	pull_rest.set_stage(RIPE)
+	pull_rest.frozen = true
+	pull_rest.global_position = Vector2(170, 1000)
+	pull_rest.lead = 0.0
+	game.advance(0.0)
+	_clear_texts(game)
+	_fingers(game, held.global_position, SQUEEZE_SPREAD, 0.0)
+	var marks: Array[Vector2] = []
+	for i in 40:
+		marks = _move_to(
+			game,
+			held,
+			held.global_position - Vector2(SQUEEZE_SPREAD / 2.0, 0),
+			held.global_position + Vector2(SQUEEZE_SPREAD / 2.0, 0),
+			0.35
+		)
+		game.advance(1.0 / 60.0)
+	_captions = [
+		[rest.global_position + Vector2(0, 70), "in Ruhe"],
+		[held.global_position + Vector2(0, 110), "gegriffen"],
+		[pull_rest.global_position + Vector2(0, 60), "Zieh in Ruhe"],
+	]
+	_clear_texts(game)
+	_mark_fingers(marks)
+	await _frames(2)
+	await _shoot("magnifier")
+	_mark_fingers([])
+	_captions = []
+	_lift(game, held.global_position)
+	_free_all(game)
+
+
+## Through the real game: lopsided hint, the squint, pops (clean, irritated),
+## the relief, a crushed one and its sore spot, the scream, the target circles,
+## the unripe hint, the mouse hint, the blackhead swipe.
+func _shoot_game_moments() -> void:
+	var game = await _start_level(0, 3)
+	_spawn(game, [])
+	var pimple = game.spawn_pimple(SQUEEZE)
+	pimple.set_stage(RIPE)
+	pimple.global_position = Vector2(360, 760)
+	pimple.lead = 0.0
+	game.advance(0.0)
+	_clear_texts(game)
+	var center: Vector2 = pimple.global_position
+	var left := center - Vector2(SQUEEZE_SPREAD / 2.0, 0)
+	var right := center + Vector2(SQUEEZE_SPREAD / 2.0, 0)
+	_fingers(game, center, SQUEEZE_SPREAD, 0.0)
+	# One thumb only: lopsided, "Schief!", he squints.
+	var marks: Array[Vector2] = []
+	for i in 30:
+		marks = [left + Vector2(33, 0), right]
+		game.handle_drag(0, marks[0])
+		game.advance(1.0 / 60.0)
+	_mark_fingers(marks)
+	await _frames(2)
+	await _shoot("game_lopsided_hint")
+	_mark_fingers([])
+	game.handle_drag(0, left)
+	game.advance(1.0)
+	_clear_texts(game)
+	# Calmly to just before the pop, then the clean pop.
+	var time := 0.0
+	while pimple.progress < 0.97 and time < 10.0:
+		marks = _move_to(game, pimple, left, right, minf(pimple.progress + 0.25, 1.0))
+		game.advance(1.0 / 60.0)
+		time += 1.0 / 60.0
+	_clear_texts(game)
+	_mark_fingers(marks)
+	await _frames(2)
+	await _shoot("game_before_pop")
+	while pimple.state == PRESSING:
+		marks = _move_to(game, pimple, left, right, 1.03)
+		game.advance(1.0 / 60.0)
+	game.advance(0.08)
+	await _frames(1)
+	await _shoot("pop_clean")
+	game.advance(0.35)
+	await _frames(1)
+	await _shoot("pop_clean_relief")
+	_mark_fingers([])
+	_lift(game, center)
+	game.advance(2.5)
+	_clear_texts(game)
+	_free_all(game)
+
+	# Too hard, then an irritated pop.
+	pimple = game.spawn_pimple(PULL)
+	pimple.set_stage(RIPE)
+	pimple.global_position = Vector2(360, 760)
+	pimple.lead = 0.0
+	game.advance(0.0)
+	_clear_texts(game)
+	center = pimple.global_position
+	left = center - Vector2(PULL_SPREAD / 2.0, 0)
+	right = center + Vector2(PULL_SPREAD / 2.0, 0)
+	_fingers(game, center, PULL_SPREAD, 0.0)
+	for i in 75:
+		marks = _move_to(game, pimple, left, right, 1.0)
+		game.advance(1.0 / 60.0)
+	_mark_fingers(marks)
+	await _frames(2)
+	await _shoot("game_too_hard_hint")
+	game.advance(1.5)
+	_clear_texts(game)
+	while pimple.state == PRESSING:
+		marks = _move_to(game, pimple, left, right, minf(pimple.progress + 0.3, 1.03))
+		game.advance(1.0 / 60.0)
+	game.advance(0.1)
+	_mark_fingers(marks)
+	await _frames(1)
+	await _shoot("pop_irritated")
+	_mark_fingers([])
+	_lift(game, center)
+	game.advance(2.5)
+	_clear_texts(game)
+	_free_all(game)
+
+	# Crushed: one thumb all the way in until it gives up; then its sore spot.
+	pimple = game.spawn_pimple(SQUEEZE)
+	pimple.set_stage(RIPE)
+	pimple.global_position = Vector2(360, 760)
+	pimple.lead = 0.0
+	game.advance(0.0)
+	center = pimple.global_position
+	left = center - Vector2(SQUEEZE_SPREAD / 2.0, 0)
+	right = center + Vector2(SQUEEZE_SPREAD / 2.0, 0)
+	_fingers(game, center, SQUEEZE_SPREAD, 0.0)
+	game.aua = 0.0
+	while pimple.state == PRESSING:
+		game.handle_drag(0, left + Vector2(65, 0))
+		game.advance(1.0 / 60.0)
+	game.advance(0.05)
+	_mark_fingers([left + Vector2(65, 0), right])
+	await _frames(2)
+	await _shoot("crushed")
+	_mark_fingers([])
+	_lift(game, center)
+	game.aua = 0.0
+	game.advance(2.0)
+	_clear_texts(game)
+	await _frames(20)
+	await _shoot("sore_spot")
+	game.handle_touch(0, true, center + Vector2(8, 4))
+	_mark_fingers([center + Vector2(8, 4)])
+	game.advance(0.05)
+	await _frames(8)
+	await _shoot("scream")
+	_mark_fingers([])
+	game.handle_touch(0, false, center)
+	game.advance(2.0)
+	_clear_texts(game)
+	_free_all(game)
+
+	# Target circles: thumbs too close for a squeeze, and a single thumb.
 	var held = game.spawn_pimple(SQUEEZE)
 	held.set_stage(RIPE)
 	held.global_position = Vector2(360, 880)
-	var other = game.spawn_pimple(PULL)
-	other.set_stage(RIPE)
-	other.global_position = Vector2(360, 620)
+	game.advance(0.0)
 	_clear_texts(game)
-	_fingers(game, held.global_position + Vector2(0, 30), 320.0, 0.0)
-	game.advance(0.3)
-	_mark_fingers(
-		[held.global_position + Vector2(-160, 30), held.global_position + Vector2(160, 30)]
-	)
-	await _frames(3)
-	await _shoot("grip_ring")
-	_mark_fingers([])
-	_lift(game, held.global_position)
-	_clear_texts(game)
-
-	# Target circles: thumbs too close for a squeeze, and a single thumb.
 	_fingers(game, held.global_position, 200.0, 0.0)
 	_mark_fingers([held.global_position - Vector2(100, 0), held.global_position + Vector2(100, 0)])
 	game.advance(0.3)
@@ -202,7 +560,7 @@ func _shoot_face() -> void:
 	# Unripe: no grip, only the hint.
 	var unripe = game.spawn_pimple(PULL)
 	unripe.set_stage(UNRIPE)
-	unripe.global_position = Vector2(360, 1060)
+	unripe.global_position = Vector2(360, 600)
 	_clear_texts(game)
 	_fingers(game, unripe.global_position, 200.0, 0.0)
 	_mark_fingers(
@@ -224,122 +582,29 @@ func _shoot_face() -> void:
 	await _shoot("mouse_hint")
 	game.advance(2.0)
 	_clear_texts(game)
+	_free_all(game)
 
-	for mood in [["face_twitch", 50.0], ["face_cry", 85.0]]:
-		game.aua = mood[1]
-		game.advance(0.0)
-		await _frames(2)
-		await _shoot(mood[0])
-	game.aua = 0.0
-	game.advance(0.0)
-	var character = game.get_node("%Character")
-	character.set_debug_overlay(true)
-	await _frames(2)
-	await _shoot("face_zones")
-	character.set_debug_overlay(false)
-
-
-func _free_all(game) -> void:
-	for pimple in game.pimples():
-		pimple.free()
-
-
-## The bar on `pimple` (thumbs `spread` px apart, a bit below it), every state:
-## a one-thumb step on its way, in green, going back, the other thumb, a mistake,
-## both thumbs; shots named <motion>_left and so on.
-func _shoot_bar(game, pimple, motion: String, spread: float) -> void:
-	pimple.set_thumbs([LEFT, RIGHT])
-	pimple.global_position = pimple.global_position.round()
-	var center: Vector2 = pimple.global_position
-	var left := center + Vector2(-spread / 2.0, 30)
-	var right := center + Vector2(spread / 2.0, 30)
-	game.handle_touch(0, true, left)
-	game.handle_touch(1, true, right)
-	var bar = game.get_node("%ThumbBar")
-	var inward_left := left.direction_to(center)
-	var inward_right := right.direction_to(center)
-	var way := 1.0 if motion == "squeeze" else -1.0
-	var move := func(l: float, r: float) -> Array[Vector2]:
-		return _thumbs(game, left, right, inward_left, inward_right, way, l, r)
-	# On its way to green: the big arrow shows the way.
-	var spots: Array[Vector2] = move.call(14.0, 3.0)
-	bar.advance(1.0)
-	game.advance(0.0)
-	await _shot_with(spots, "%s_left" % motion)
-	# In green, half of the dwell done.
-	spots = move.call(62.0, 3.0)
-	bar.advance(1.0)
-	game.advance(0.06)
-	await _shot_with(spots, "%s_left_green" % motion)
-	game.advance(0.1)
-	# Going back: the left one still out, the right one home.
-	spots = move.call(45.0, 4.0)
-	bar.advance(1.0)
-	game.advance(0.0)
-	await _shot_with(spots, "%s_back" % motion)
-	spots = move.call(0.0, 0.0)
-	spots = move.call(3.0, 30.0)
-	bar.advance(1.0)
-	game.advance(0.0)
-	await _shot_with(spots, "%s_right" % motion)
-	# Too far: red flash, a plaster, back.
-	spots = move.call(3.0, 96.0)
-	bar.advance(0.03)
-	game.advance(0.0)
-	await _shot_with(spots, "%s_mistake" % motion)
-	spots = move.call(0.0, 0.0)
-	game.advance(0.6)
-	spots = move.call(3.0, 62.0)
-	game.advance(0.15)
-	spots = move.call(0.0, 0.0)
-	spots = move.call(40.0, 50.0)
-	bar.advance(1.0)
+	var blackhead = game.spawn_pimple(BLACKHEAD)
+	blackhead.global_position = Vector2(190, 1000)
 	game.advance(0.0)
 	_clear_texts(game)
-	await _shot_with(spots, "%s_both" % motion)
-	# Pop it and catch the pop: clean for squeeze (its mistake forgotten), messy for pull.
-	if motion == "squeeze":
-		pimple.mistakes = 0
-	move.call(62.0, 62.0)
-	_mark_fingers([])
-	game.advance(0.15)
-	await _frames(5)
-	await _shoot("pop_clean" if motion == "squeeze" else "pop_messy")
-	_lift(game, center)
-	game.advance(1.5)
-	await _frames(10)
-	_clear_texts(game)
-
-
-func _shot_with(spots: Array[Vector2], shot_name: String) -> void:
-	_mark_fingers(spots)
+	var start: Vector2 = blackhead.global_position
+	game.handle_touch(0, true, start)
+	game.handle_drag(0, start + Vector2(55, -20))
+	game.advance(0.0)
+	_mark_fingers([start + Vector2(55, -20)])
 	await _frames(2)
-	await _shoot(shot_name)
+	await _shoot("blackhead_swipe")
 	_mark_fingers([])
+	game.handle_drag(0, start + Vector2(100, -30))
+	game.handle_touch(0, false, start + Vector2(100, -30))
+	await _frames(30)
+	_clear_texts(game)
+	_free_all(game)
 
 
-## Moves the thumbs to `left_travel` and `right_travel` px (squeeze way: inward)
-## and returns where they are.
-func _thumbs(
-	game,
-	left: Vector2,
-	right: Vector2,
-	inward_left: Vector2,
-	inward_right: Vector2,
-	way: float,
-	left_travel: float,
-	right_travel: float
-) -> Array[Vector2]:
-	var a := left + inward_left * left_travel * way
-	var b := right + inward_right * right_travel * way
-	game.handle_drag(0, a)
-	game.handle_drag(1, b)
-	return [a, b]
-
-
-## Rücken: the types side by side, progress and mistakes, the trembling last step, a
-## messy pop, a crushed pimple's sore spot, the scream and a twitch.
-func _shoot_back() -> void:
+## The ripeness stages and the types side by side (Rücken), with captions.
+func _shoot_types() -> void:
 	var game = await _start_level(1, 5)
 	var pimples: Array = _spawn(game, [DEEP, BOSS, SQUEEZE, PULL, BLACKHEAD])
 	game.advance(0.05)
@@ -347,11 +612,6 @@ func _shoot_back() -> void:
 	await _shoot("back_hints")
 	await _frames(110)
 	_clear_texts(game)
-
-	# Every type side by side, ripe, and the stages of squeeze and pull pimples.
-	for pimple in game.pimples():
-		if not pimples.has(pimple):
-			pimple.free()
 	var row := [
 		[pimples[2], "Quetsch-Pickel"],
 		[pimples[3], "Zieh-Pickel"],
@@ -369,6 +629,8 @@ func _shoot_back() -> void:
 	for i in row.size():
 		var pimple = row[i][0]
 		pimple.set_stage(RIPE)
+		pimple.frozen = true
+		pimple.lead = 0.0
 		pimple.global_position = places[i]
 		_captions.append([places[i] + Vector2(0, 110 if i == 3 else 75), row[i][1]])
 	var stages: Array = []
@@ -376,6 +638,8 @@ func _shoot_back() -> void:
 		for stage in [UNRIPE, RIPE, OVERRIPE]:
 			var one = game.spawn_pimple(kind)
 			one.set_stage(stage)
+			one.frozen = true
+			one.lead = 0.0
 			stages.append(one)
 	for i in stages.size():
 		var x := 140 + (i % 3) * 220
@@ -383,140 +647,55 @@ func _shoot_back() -> void:
 		stages[i].global_position = Vector2(x, y)
 		_captions.append([Vector2(x, y + 80), ["unreif", "reif", "überreif"][i % 3]])
 	_clear_texts(game)
-	game.advance(0.0)
+	game.advance(0.5)
 	await _frames(3)
 	await _shoot("types")
 	_captions = []
-	for pimple in game.pimples():
-		pimple.free()
-
-	# Progress: steps done 0, 1, 2 of 3 (the last one trembles), for both motions;
-	# mistakes 0, 1, 2.
-	var grid: Array = []
-	for kind in [SQUEEZE, PULL]:
-		for done in 3:
-			var one = game.spawn_pimple(kind)
-			one.set_stage(RIPE)
-			one.steps_done = done
-			grid.append([one, "%d/3" % done])
-	for kind in [SQUEEZE, PULL]:
-		for mistakes in 3:
-			var one = game.spawn_pimple(kind)
-			one.set_stage(RIPE)
-			one.mistakes = mistakes
-			grid.append([one, "%d Fehler" % mistakes])
-	for i in grid.size():
-		var x := 140 + (i % 3) * 220
-		var y := 420 + (i / 3) * 190
-		grid[i][0].global_position = Vector2(x, y)
-		_captions.append([Vector2(x, y + 85), grid[i][1]])
+	# Uneven ones at rest, not held: the big arrow on the side that must catch up.
+	_free_all(game)
+	var uneven := [[SQUEEZE, 0.4], [SQUEEZE, -0.55], [PULL, 0.4], [PULL, -0.55]]
+	for i in uneven.size():
+		var one = game.spawn_pimple(uneven[i][0])
+		one.set_stage(RIPE)
+		one.frozen = true
+		one.lead = uneven[i][1]
+		one.global_position = Vector2(190 + (i % 2) * 340, 600 + (i / 2) * 260)
+		_captions.append([one.global_position + Vector2(0, 80), "Vorsprung %+.2f" % uneven[i][1]])
 	_clear_texts(game)
-	game.advance(0.0)
+	game.advance(0.5)
 	await _frames(3)
-	await _shoot("progress_mistakes")
-	game.advance(0.03)
-	await _frames(2)
-	await _shoot("progress_mistakes_b")
+	await _shoot("uneven_at_rest")
 	_captions = []
-	for pimple in game.pimples():
-		pimple.free()
-
-	# The last step due, gripped: trembling, both halves lit.
-	var last = game.spawn_pimple(SQUEEZE)
-	last.set_stage(RIPE)
-	last.global_position = Vector2(360, 820)
-	last.steps_done = 2
-	_clear_texts(game)
-	_fingers(game, last.global_position + Vector2(0, 30), 320.0, 0.0)
-	game.handle_drag(0, last.global_position + Vector2(-160 + 30, 30))
-	game.handle_drag(1, last.global_position + Vector2(160 - 25, 30))
-	game.advance(0.0)
-	_mark_fingers(
-		[last.global_position + Vector2(-130, 30), last.global_position + Vector2(135, 30)]
-	)
-	await _frames(3)
-	await _shoot("last_step")
-	_mark_fingers([])
-	_lift(game, last.global_position)
-	last.free()
-
-	# A messy pop: one mistake, then both steps.
-	var messy = game.spawn_pimple(PULL)
-	messy.set_stage(RIPE)
-	messy.global_position = Vector2(360, 820)
-	messy.mistakes = 1
-	messy.steps_done = 2
-	_clear_texts(game)
-	_fingers(game, messy.global_position, 200.0, 0.0)
-	game.handle_drag(0, messy.global_position + Vector2(-100 - 66, 0))
-	game.handle_drag(1, messy.global_position + Vector2(100 + 66, 0))
-	game.advance(0.15)
-	await _frames(5)
-	await _shoot("pop_messy")
-	_lift(game, messy.global_position)
-	await _frames(60)
-	_clear_texts(game)
-
-	# A crushed pimple leaves a sore spot; a finger on it makes him scream.
-	var crushed = game.spawn_pimple(SQUEEZE)
-	crushed.set_stage(RIPE)
-	crushed.global_position = Vector2(360, 700)
-	crushed.set_thumbs([LEFT, LEFT])
-	_clear_texts(game)
-	var center: Vector2 = crushed.global_position
-	_fingers(game, center, 320.0, 0.0)
-	for i in 3:
-		game.handle_drag(0, center + Vector2(-160 + 90, 0))
-		game.handle_drag(0, center + Vector2(-160, 0))
-	_lift(game, center)
-	game.advance(0.05)
-	await _frames(4)
-	await _shoot("crushed")
-	game.aua = 0.0
-	game.advance(2.0)
-	_clear_texts(game)
-	await _frames(40)
-	await _shoot("sore_spot")
-	game.handle_touch(0, true, center + Vector2(8, 4))
-	_mark_fingers([center + Vector2(8, 4)])
-	game.advance(0.05)
-	await _frames(8)
-	await _shoot("scream")
-	_mark_fingers([])
-	game.handle_touch(0, false, center)
-	game.advance(2.0)
-	_clear_texts(game)
-
-	var character = game.get_node("%Character")
-	while character.next_twitch_in() > 0.0:
-		game.advance(0.1)
-	game.advance(0.25)
-	await _frames(2)
-	await _shoot("back_twitch")
-	game.advance(1.0)
-	for mood in [["back_twitch_mood", 50.0], ["back_cry", 85.0]]:
-		game.aua = mood[1]
-		game.advance(0.0)
-		await _frames(2)
-		await _shoot(mood[0])
+	_free_all(game)
 
 
-## Brust: a round after a few seconds, with the deep one in its pull steps.
-func _shoot_chest() -> void:
-	var game = await _start_level(2, 11)
-	for i in 40:
-		game.advance(0.25)
-	for pimple in game.active_pimples():
-		if pimple.state == UNRIPE:
-			pimple.set_stage(RIPE)
-	game.advance(0.05)
-	await _frames(4)
-	await _shoot("chest")
-	for mood in [["chest_twitch", 50.0], ["chest_cry", 85.0]]:
-		game.aua = mood[1]
-		game.advance(0.0)
-		await _frames(2)
-		await _shoot(mood[0])
+## Moods on every level, the squint while irritation rises, the relief.
+func _shoot_moods() -> void:
+	for index in 3:
+		var game = await _start_level(index, 9)
+		_spawn(game, [])
+		var region: String = ["face", "back", "chest"][index]
+		for mood in [["%s_twitch" % region, 50.0], ["%s_cry" % region, 85.0]]:
+			game.aua = mood[1]
+			game.advance(0.0)
+			await _frames(2)
+			await _shoot(mood[0])
+		if index == 0:
+			game.aua = 0.0
+			game.advance(0.0)
+			var character = game.get_node("%Character")
+			character.set_debug_overlay(true)
+			await _frames(2)
+			await _shoot("face_zones")
+			character.set_debug_overlay(false)
+		if index == 1:
+			game.aua = 0.0
+			var character = game.get_node("%Character")
+			while character.next_twitch_in() > 0.0:
+				game.advance(0.1)
+			game.advance(0.25)
+			await _frames(2)
+			await _shoot("back_twitch")
 
 
 ## Every tutorial step, played through the real tutorial with the game's input calls.
@@ -534,81 +713,129 @@ func _shoot_tutorial() -> void:
 	await _frames(2)
 	await _shoot("tutorial_1_ripened")
 	tutorial.next()
+	_clear_texts(game)
 	_advance(tutorial, 0.7)
 	await _frames(2)
 	await _shoot("tutorial_2_grip")
 	var points: Array = tutorial.grip_points()
 	game.handle_touch(0, true, points[0])
 	game.handle_touch(1, true, points[1])
+	_finger_marks = [points[0], points[1]]
 	_advance(tutorial, 0.1)
-	_tutorial_move(tutorial, points, 25.0, 0.0)
+	_tutorial_press(tutorial, points, 0.35, 0.35)
 	_advance(tutorial, 0.6)
 	await _tutorial_shot("tutorial_3_squeeze")
-	_tutorial_move(tutorial, points, 62.0, 0.0)
-	_advance(tutorial, 0.15)
-	_tutorial_move(tutorial, points, 40.0, 0.0)
-	_advance(tutorial, 0.5)
-	await _tutorial_shot("tutorial_3_back")
-	_tutorial_move(tutorial, points, 0.0, 0.0)
-	_tutorial_move(tutorial, points, 30.0, 30.0)
-	_advance(tutorial, 0.5)
-	await _tutorial_shot("tutorial_3_both")
-	_tutorial_move(tutorial, points, 62.0, 62.0)
-	_advance(tutorial, 0.15)
+	_tutorial_work(tutorial, points)
 	_lift(game, points[0])
-	_advance(tutorial, 0.6)
+	_finger_marks = []
+	_clear_texts(game)
+	_advance(tutorial, 0.3)
 	await _frames(2)
-	await _shoot("tutorial_4_pull")
+	await _shoot("tutorial_4_uneven")
 	points = tutorial.grip_points()
 	game.handle_touch(0, true, points[0])
 	game.handle_touch(1, true, points[1])
-	_advance(tutorial, 0.1)
-	_tutorial_move(tutorial, points, 0.0, 25.0)
+	_finger_marks = [points[0], points[1]]
+	_advance(tutorial, 1.0)
+	await _tutorial_shot("tutorial_4_uneven_gripped")
+	_tutorial_press(tutorial, points, 0.42, 0.42)
 	_advance(tutorial, 0.6)
-	await _tutorial_shot("tutorial_4_pull_step")
+	await _tutorial_shot("tutorial_4_round")
+	_tutorial_work(tutorial, points)
 	_lift(game, points[0])
-	tutorial.next()
+	_finger_marks = []
+	_clear_texts(game)
+	_advance(tutorial, 0.3)
 	points = tutorial.grip_points()
 	game.handle_touch(0, true, points[0])
 	game.handle_touch(1, true, points[1])
-	_advance(tutorial, 0.1)
-	_tutorial_move(tutorial, points, 96.0, 0.0)
-	_advance(tutorial, 0.1)
+	_finger_marks = [points[0], points[1]]
+	_advance(tutorial, 1.0)
 	await _tutorial_shot("tutorial_5_mistakes")
+	_tutorial_press(tutorial, points, 0.38, 0.0)
+	_advance(tutorial, 0.6)
+	await _tutorial_shot("tutorial_5_lopsided")
+	_tutorial_press(tutorial, points, 0.9, 0.9)
+	_advance(tutorial, 0.6)
+	await _tutorial_shot("tutorial_5_too_hard")
+	_tutorial_press(tutorial, points, 0.0, 0.0)
+	while tutorial.step == 4:
+		_advance(tutorial, 0.1)
 	_lift(game, points[0])
+	_finger_marks = []
+	_clear_texts(game)
+	_advance(tutorial, 0.5)
+	await _frames(2)
+	await _shoot("tutorial_6_pull")
+	points = tutorial.grip_points()
+	game.handle_touch(0, true, points[0])
+	game.handle_touch(1, true, points[1])
+	_finger_marks = [points[0], points[1]]
+	_advance(tutorial, 0.1)
+	_tutorial_press(tutorial, points, 0.3, 0.3)
+	_advance(tutorial, 0.8)
+	await _tutorial_shot("tutorial_6_pull_gripped")
+	_lift(game, points[0])
+	_finger_marks = []
+	_clear_texts(game)
 	tutorial.next()
+	_clear_texts(game)
 	_advance(tutorial, 0.8)
 	await _frames(2)
-	await _shoot("tutorial_6_blackhead")
+	await _shoot("tutorial_7_blackhead")
 	tutorial.next()
+	_clear_texts(game)
 	_advance(tutorial, 0.5)
 	await _frames(2)
-	await _shoot("tutorial_7_sore")
+	await _shoot("tutorial_8_sore")
 	var spot: Vector2 = tutorial.pimple.global_position
 	game.handle_touch(2, true, spot)
 	_advance(tutorial, 0.1)
 	_mark_fingers([spot])
 	await _frames(3)
-	await _shoot("tutorial_7_sore_touched")
+	await _shoot("tutorial_8_sore_touched")
 	_mark_fingers([])
 	game.handle_touch(2, false, spot)
 	tutorial.next()
+	_clear_texts(game)
 	_advance(tutorial, 0.5)
 	await _frames(2)
-	await _shoot("tutorial_8_done")
+	await _shoot("tutorial_9_done")
+
+
+## Moves the tutorial thumbs so both sides get `left` / `right` side pressure.
+func _tutorial_press(tutorial, points: Array, left: float, right: float) -> void:
+	var pimple = tutorial.pimple
+	var way := 1.0 if pimple.current_motion() == SQUEEZE else -1.0
+	var full: float = pimple.full_travel()
+	var travel_left: float = maxf(left - maxf(pimple.lead, 0.0), 0.0) * full
+	var travel_right: float = maxf(right - maxf(-pimple.lead, 0.0), 0.0) * full
+	var a: Vector2 = points[0] + Vector2(way * travel_left, 0)
+	var b: Vector2 = points[1] - Vector2(way * travel_right, 0)
+	tutorial.game.handle_drag(0, a)
+	tutorial.game.handle_drag(1, b)
+	_finger_marks = [a, b]
+
+
+## Works the tutorial pimple calmly until the step changes.
+func _tutorial_work(tutorial, points: Array) -> void:
+	var step: int = tutorial.step
+	var time := 0.0
+	while tutorial.step == step and time < 15.0:
+		var pimple = tutorial.pimple
+		var aim: float = minf(maxf(pimple.progress + 0.25, absf(pimple.lead)), 1.03)
+		_tutorial_press(tutorial, points, aim, aim)
+		tutorial.advance(1.0 / 60.0)
+		time += 1.0 / 60.0
+	_finger_marks = []
+	# Let the "Aaah…" of the pop come and go before the next step's shots.
+	_advance(tutorial, 0.6)
+	_clear_texts(tutorial.game)
 
 
 func _advance(tutorial, seconds: float) -> void:
 	for i in roundi(seconds / (1.0 / 60.0)):
 		tutorial.advance(1.0 / 60.0)
-
-
-## Moves the tutorial thumbs to `left`/`right` px of travel in the step's direction.
-func _tutorial_move(tutorial, points: Array, left: float, right: float) -> void:
-	var way := 1.0 if tutorial.pimple.current_motion() == SQUEEZE else -1.0
-	tutorial.game.handle_drag(0, points[0] + Vector2(way * left, 0))
-	tutorial.game.handle_drag(1, points[1] - Vector2(way * right, 0))
-	_finger_marks = [points[0] + Vector2(way * left, 0), points[1] - Vector2(way * right, 0)]
 
 
 func _tutorial_shot(shot_name: String) -> void:
@@ -642,8 +869,8 @@ func _set_captions(captions: Array) -> void:
 
 func _draw_fingers() -> void:
 	for point in _finger_marks:
-		_finger_layer.draw_circle(point, 34.0, Color(1, 1, 1, 0.35))
-		_finger_layer.draw_circle(point, 34.0, Color(0.1, 0.1, 0.1, 0.6), false, 4.0, true)
+		_finger_layer.draw_circle(point, THUMB_RADIUS, Color(1, 1, 1, 0.3))
+		_finger_layer.draw_circle(point, THUMB_RADIUS, Color(0.1, 0.1, 0.1, 0.6), false, 4.0, true)
 	var font := ThemeDB.fallback_font
 	for caption in _captions:
 		var width := font.get_string_size(caption[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
@@ -671,11 +898,8 @@ func _start_level(index: int, seed_value: int):
 
 
 ## Starts the round without its own spawns and places pimples of the given kinds.
-## `steps` (if not 0) replaces the level's steps per squeeze or pull pimple.
-func _spawn(game, kinds: Array, steps: int = 0) -> Array:
+func _spawn(game, kinds: Array) -> Array:
 	var level = game.level.duplicate()
-	if steps > 0:
-		level.steps_per_pimple = steps
 	level.pimples_at_start = 0
 	game.level = level
 	game.advance(0.0)
@@ -709,3 +933,8 @@ func _report_buttons() -> void:
 	for node in current_scene.find_children("*", "Button", true, false):
 		var button := node as Button
 		print("button '%s': %s px, disabled %s" % [button.name, button.size, button.disabled])
+
+
+func _free_all(game) -> void:
+	for pimple in game.pimples():
+		pimple.free()

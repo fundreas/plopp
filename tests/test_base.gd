@@ -2,6 +2,8 @@ extends Node
 ## Shared state and helpers of the test suites (tests/test_*.gd). Game and pimples
 ## are driven through their public methods (advance, handle_touch, handle_drag,
 ## begin_press/set_travel), not the real clock; routed-input tests send real events.
+## Side pressure is travel over the full travel (60 px squeeze, 90 px pull) plus
+## the lead of a thick side; the helpers work in pressures where they can.
 
 const GAME_SCENE := "res://scenes/game.tscn"
 const PIMPLE_SCENE := "res://scenes/pimple.tscn"
@@ -15,8 +17,9 @@ const ONLY_SQUEEZE := {
 	"deep_count": 0,
 	"boss_count": 0,
 	"time_limit": 1000.0,
+	"uneven_share": 0.0,
 }
-## The same without pimples spawning by themselves.
+## The same without pimples spawning by themselves (all grown evenly).
 const QUIET := {
 	"squeeze_count": 100,
 	"pull_count": 0,
@@ -26,18 +29,20 @@ const QUIET := {
 	"time_limit": 1000.0,
 	"pimples_at_start": 0,
 	"refill_delay": 1000.0,
+	"uneven_share": 0.0,
 }
 ## Thumbs land this far apart (px) in the helpers: enough for a squeeze.
 const SPREAD := 300.0
-## Travel the helpers move a working thumb to: inside every green zone.
-const GOOD_TRAVEL := 66.0
-## Seconds the helpers hold a step in green: more than the dwell time.
-const HOLD := 0.15
 
 var checks: int = 0
 var failures: Array[String] = []
 var _balancing: Balancing
 var _rng := RandomNumberGenerator.new()
+## The thumbs of _grip(): where they are, where the game measures travel from, and
+## the section that was in work when it started measuring.
+var _hand: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
+var _hand_anchor: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
+var _hand_section: int = 0
 
 
 func _ready() -> void:
@@ -137,46 +142,63 @@ func _wait_for_scene(scene_name: String) -> bool:
 	return false
 
 
+## A pimple of `kind` at `stage`, grown evenly unless `lead` says otherwise.
 func _new_pimple(
-	stage: Pimple.State, kind: Pimple.Kind = Pimple.Kind.SQUEEZE, steps: int = 2
+	stage: Pimple.State, kind: Pimple.Kind = Pimple.Kind.SQUEEZE, lead: float = 0.0
 ) -> Pimple:
 	var pimple: Pimple = load(PIMPLE_SCENE).instantiate()
-	pimple.setup(_balancing, _rng, kind, 1.0, steps)
+	pimple.setup(_balancing, _rng, kind)
 	get_tree().root.add_child(pimple)
 	pimple.set_stage(stage)
+	pimple.lead = lead
 	return pimple
 
 
-## Records the pimple's signals as "popped clean", "failed TOO_HARD", "step 1", ...
+## Records the pimple's signals as "popped clean", "irritated", "crushed", ...
+## ("hurt" is left out: it comes every frame the irritation rises).
 func _record(pimple: Pimple) -> Array[String]:
 	var events: Array[String] = []
 	pimple.popped.connect(
-		func(clean: bool) -> void: events.append("popped " + ("clean" if clean else "messy"))
+		func(clean: bool) -> void: events.append("popped " + ("clean" if clean else "irritated"))
 	)
 	pimple.failed.connect(
 		func(r: int) -> void: events.append("failed " + Pimple.FailReason.keys()[r])
 	)
 	pimple.burst.connect(func() -> void: events.append("burst"))
 	pimple.crushed.connect(func() -> void: events.append("crushed"))
-	pimple.step_done.connect(func(done: int) -> void: events.append("step %d" % done))
+	pimple.irritated.connect(func() -> void: events.append("irritated"))
+	pimple.section_done.connect(func(s: int) -> void: events.append("section %d" % s))
+	pimple.shifted.connect(func() -> void: events.append("shifted"))
 	return events
 
 
-## Travel (left, right) that works the current step of `pimple`: GOOD_TRAVEL for
-## each thumb it wants, 0 for the other.
-func _step_travel(pimple: Pimple) -> Vector2:
-	var left := GOOD_TRAVEL if pimple.is_active(Pimple.Thumb.LEFT) else 0.0
-	var right := GOOD_TRAVEL if pimple.is_active(Pimple.Thumb.RIGHT) else 0.0
-	return Vector2(left, right)
+## The side pressure a calm hand aims both sides at: a little ahead of the
+## progress, and at least where the thick side of an uneven one already is (the
+## thin side catches up first); a real thumb goes a little past full at the end.
+func _calm_aim(pimple: Pimple, ahead: float = 0.2) -> float:
+	return minf(maxf(pimple.progress + ahead, absf(pimple.lead)), 1.02)
 
 
-## Works the current step of a pressed pimple directly (no game): into green, held,
-## back to rest.
-func _pimple_step(pimple: Pimple) -> void:
-	var travel := _step_travel(pimple)
-	pimple.set_travel(travel.x, travel.y)
-	pimple.advance(HOLD)
-	pimple.set_travel(0.0, 0.0)
+## Travel (px) for side pressure `pressure` on a side with lead `side_lead`.
+func _travel_for(pimple: Pimple, pressure: float, side_lead: float = 0.0) -> float:
+	return maxf(pressure - side_lead, 0.0) * pimple.full_travel()
+
+
+## Works a pressed pimple directly (no game) the calm way: each frame both sides
+## a little ahead of the progress (`ahead`), the thin side of an uneven one
+## catching up, until it pops or `seconds` are over. Returns the seconds it took.
+func _work_pimple(
+	pimple: Pimple, ahead: float = 0.2, seconds: float = 30.0, frame: float = FRAME
+) -> float:
+	var time := 0.0
+	while pimple.state == Pimple.State.PRESSING and time < seconds:
+		var want := _calm_aim(pimple, ahead)
+		var left := _travel_for(pimple, want, maxf(pimple.lead, 0.0))
+		var right := _travel_for(pimple, want, maxf(-pimple.lead, 0.0))
+		pimple.set_travel(left, right)
+		pimple.advance(frame)
+		time += frame
+	return time
 
 
 ## Puts thumb 0 left and thumb 1 right of `pimple`, `spread` px apart on the x
@@ -186,34 +208,31 @@ func _grip(
 ) -> void:
 	pimple.global_position = pimple.global_position.round()
 	var mid := pimple.global_position + offset
-	game.handle_touch(0, true, mid - Vector2(spread / 2.0, 0))
-	game.handle_touch(1, true, mid + Vector2(spread / 2.0, 0))
+	_hand = [mid - Vector2(spread / 2.0, 0), mid + Vector2(spread / 2.0, 0)]
+	_hand_anchor = _hand.duplicate()
+	_hand_section = pimple.section
+	game.handle_touch(0, true, _hand[0])
+	game.handle_touch(1, true, _hand[1])
 
 
-## Moves the thumbs of _grip() so their travel in the current step's direction is
-## `left` and `right` px.
-func _thumbs_to(
-	game: Game, pimple: Pimple, left: float, right: float, spread: float = SPREAD
-) -> void:
+## Moves the thumbs of _grip() so their travel in the pimple's current direction is
+## `left` and `right` px. After a section switch (deep one, boss) the game measures
+## from where the thumbs were then, and so does this.
+func _thumbs_to(game: Game, pimple: Pimple, left: float, right: float) -> void:
+	if pimple.section != _hand_section:
+		_hand_section = pimple.section
+		_hand_anchor = _hand.duplicate()
 	var way := 1.0 if pimple.current_motion() == Balancing.Motion.SQUEEZE else -1.0
-	var mid := pimple.global_position.round()
-	var start := Vector2(spread / 2.0, 0)
-	game.handle_drag(0, mid - start + Vector2(way * left, 0))
-	game.handle_drag(1, mid + start - Vector2(way * right, 0))
+	_hand = [_hand_anchor[0] + Vector2(way * left, 0), _hand_anchor[1] - Vector2(way * right, 0)]
+	game.handle_drag(0, _hand[0])
+	game.handle_drag(1, _hand[1])
 
 
-## Works the current step of the gripped `pimple` through the game: thumbs into
-## green, held, back to rest.
-func _game_step(game: Game, pimple: Pimple, spread: float = SPREAD) -> void:
-	var travel := _step_travel(pimple)
-	_thumbs_to(game, pimple, travel.x, travel.y, spread)
-	game.advance(HOLD)
-	if is_instance_valid(pimple) and pimple.state == Pimple.State.PRESSING:
-		_thumbs_to(game, pimple, 0.0, 0.0, spread)
-
-
-func _bar(game: Game) -> ThumbBar:
-	return game.get_node("%ThumbBar")
+## Side pressures through the game: travel for `left` and `right` pressure.
+func _press_to(game: Game, pimple: Pimple, left: float, right: float) -> void:
+	var travel_left := _travel_for(pimple, left, maxf(pimple.lead, 0.0))
+	var travel_right := _travel_for(pimple, right, maxf(-pimple.lead, 0.0))
+	_thumbs_to(game, pimple, travel_left, travel_right)
 
 
 func _lift(game: Game, pimple: Pimple) -> void:
@@ -222,28 +241,29 @@ func _lift(game: Game, pimple: Pimple) -> void:
 	game.handle_touch(0, false, pos)
 
 
-## Grips `pimple`, works every step without a mistake and lifts the thumbs.
-func _work(game: Game, pimple: Pimple) -> void:
+## Grips `pimple` and works it through the game the calm way until it pops, then
+## lifts the thumbs.
+func _work(game: Game, pimple: Pimple, seconds: float = 30.0) -> void:
 	_grip(game, pimple)
-	for i in pimple.steps_total():
-		if not is_instance_valid(pimple) or pimple.state != Pimple.State.PRESSING:
-			break
-		_game_step(game, pimple)
+	var time := 0.0
+	while is_instance_valid(pimple) and pimple.state == Pimple.State.PRESSING and time < seconds:
+		var want := _calm_aim(pimple)
+		_press_to(game, pimple, want, want)
+		game.advance(FRAME)
+		time += FRAME
 	_lift(game, pimple)
 
 
-## Grips `pimple`, makes one too-hard mistake on the first step, then works every
-## step and lifts.
-func _work_messy(game: Game, pimple: Pimple) -> void:
+## Grips `pimple`, pushes both thumbs far too hard until it is irritated past the
+## clean threshold (not crushed), then works it calmly until it pops.
+func _work_irritated(game: Game, pimple: Pimple) -> void:
 	_grip(game, pimple)
-	var travel := _step_travel(pimple) * 1.5
-	_thumbs_to(game, pimple, travel.x, travel.y)
-	_thumbs_to(game, pimple, 0.0, 0.0)
-	for i in pimple.steps_total():
-		if not is_instance_valid(pimple) or pimple.state != Pimple.State.PRESSING:
-			break
-		_game_step(game, pimple)
+	while pimple.peak_irritation < _balancing.clean_irritation:
+		_press_to(game, pimple, 1.0, 1.0)
+		game.advance(FRAME)
+	_press_to(game, pimple, 0.0, 0.0)
 	_lift(game, pimple)
+	_work(game, pimple)
 
 
 ## A game on a copy of `base` (default: the current level) with some values changed.
@@ -285,8 +305,8 @@ func reset_save() -> void:
 	SaveManager.reload()
 
 
-## Spawns a ripe pimple of `kind`, works it (clean or with one mistake) and
-## returns the score gain.
+## Spawns a ripe pimple of `kind`, works it (clean or irritated) and returns the
+## score gain.
 func _score_gain(game: Game, kind: Pimple.Kind = Pimple.Kind.SQUEEZE, clean: bool = true) -> int:
 	var pimple := game.spawn_pimple(kind)
 	pimple.set_stage(Pimple.State.RIPE)
@@ -294,7 +314,7 @@ func _score_gain(game: Game, kind: Pimple.Kind = Pimple.Kind.SQUEEZE, clean: boo
 	if clean:
 		_work(game, pimple)
 	else:
-		_work_messy(game, pimple)
+		_work_irritated(game, pimple)
 	return game.score - before
 
 

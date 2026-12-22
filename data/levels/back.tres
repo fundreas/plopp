@@ -16,13 +16,15 @@ twitch_interval_min = 8.0
 twitch_interval_max = 12.0
 twitch_distance = 40.0
 twitch_duration = 0.6
-squeeze_count = 5
-pull_count = 5
-steps_per_pimple = 3
+squeeze_count = 4
+pull_count = 4
 blackhead_count = 2
 deep_count = 1
 boss_count = 1
 ripen_time_factor = 1.0
+uneven_share = 0.6
+uneven_lead_min = 0.45
+uneven_lead_max = 0.6
 spawn_zones = Dictionary[String, Rect2]({
 "Schultern": Rect2(0.22, 0.42, 0.56, 0.05),
 "Linkes Schulterblatt": Rect2(0.2, 0.49, 0.22, 0.15),
@@ -34,4 +36,4 @@ pimples_at_start = 1
 max_pimples_on_screen = 3
 refill_delay = 3.0
 time_limit = 120.0
-star_thresholds = PackedInt32Array(1500, 2950, 4450)
+star_thresholds = PackedInt32Array(1300, 2550, 3850)

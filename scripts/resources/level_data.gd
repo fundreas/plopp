@@ -24,14 +24,18 @@ extends Resource
 ## roughly equal.
 @export var squeeze_count: int = 5
 @export var pull_count: int = 5
-## Thumb steps a squeeze or pull pimple needs, the last one with both thumbs.
-@export var steps_per_pimple: int = 2
 @export var blackhead_count: int = 0
 @export var deep_count: int = 0
 ## Bosses spawn after every other pimple of the level.
 @export var boss_count: int = 1
 ## Multiplies the ripening stage times (unripe, ripe, overripe). Below 1 ripens faster.
 @export var ripen_time_factor: float = 1.0
+## Share of squeeze and pull pimples that grew unevenly: one side is thicker and
+## has a lead in side pressure, picked per pimple between uneven_lead_min and _max.
+## The deep one and the boss always grew unevenly (and shift during the work).
+@export var uneven_share: float = 0.33
+@export var uneven_lead_min: float = 0.2
+@export var uneven_lead_max: float = 0.35
 
 @export_group("Spawning")
 ## Spawn zones in normalized image coordinates (0 to 1, relative to the image),

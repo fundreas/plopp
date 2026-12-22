@@ -1,8 +1,8 @@
 class_name Tutorial
 extends Control
-## The tutorial (PLAN.md phase 5): runs the real Game in practice mode on the face
-## (no clock, no score, no Aua meter, nothing to lose), so it cannot drift from the
-## game. Each step shows one or two short sentences in the panel at the top and,
+## The tutorial (PLAN.md phases 5 and 6): runs the real Game in practice mode on the
+## face (no clock, no score, no Aua meter, nothing to lose), so it cannot drift from
+## the game. Each step shows one or two short sentences in the panel at the top and,
 ## where there is something to do, two ghost thumbs that show the motion; it goes
 ## on as soon as the player has done it. Steps without anything to do, and every
 ## step for a mouse player (who cannot work pimples), show "Weiter". "Überspringen"
@@ -11,9 +11,10 @@ extends Control
 ##
 ## Like the Game it has no clock of its own: _process() calls advance().
 
-enum Step { RIPENESS, GRIP, SQUEEZE, PULL, MISTAKES, BLACKHEAD, SORE, DONE }
-## What the ghost thumbs show.
-enum Ghost { NONE, GRIP, STEP, RETURN, SWIPE }
+enum Step { RIPENESS, GRIP, SQUEEZE, UNEVEN, MISTAKES, PULL, BLACKHEAD, SORE, DONE }
+## What the ghost thumbs show: the grip, both thumbs slowly together, the thin
+## side first and then both, one thumb alone, both fast and far, a swipe.
+enum Ghost { NONE, GRIP, PUSH, CATCH_UP, ONE_SIDE, HARD, SWIPE }
 
 const GAME_SCENE := preload("res://scenes/game.tscn")
 ## Where the tutorial's pimples sit (normalized image coordinates): one in the
@@ -25,37 +26,47 @@ const ROW_LABELS: Array[String] = ["Noch nicht reif", "Reif!", "Platzt gleich!"]
 const RIPEN_AFTER := 2.0
 ## Thumbs for a pull pimple land this far from it (px).
 const PULL_GRIP := 100.0
-## Ghost thumbs: height, loop time, how far they show a step (px), and how far
+## The unevenly grown pimple of step 4: its left side is this much ahead.
+const UNEVEN_LEAD := 0.4
+## Step 5: seconds the player has to see each reaction (lopsided, too hard), and
+## seconds the closing text shows before the step goes on.
+const SEE_TIME := 0.4
+const MISTAKES_AFTER := 2.5
+## Step 5: the pimple gives no further than this until both were seen.
+const MISTAKES_HOLD := 0.2
+## Ghost thumbs: height, loop time, how far they show the motion (px), and how far
 ## above the pimple they demonstrate while the real thumbs hold it.
 const GHOST_SIZE := 110.0
-const GHOST_LOOP := 1.8
-const GHOST_TRAVEL := 60.0
-const GHOST_LIFT := 180.0
+const GHOST_LOOP := 2.4
+const GHOST_TRAVEL := 55.0
+const GHOST_LIFT := 210.0
 const CAPTION_SIZE := 30
 
 const TEXTS: Dictionary[Step, String] = {
 	Step.RIPENESS: "Pickel werden reif.\nNur reife Pickel gehen auf.",
-	Step.GRIP: "Leg beide Daumen links und rechts neben den Pickel.",
-	Step.SQUEEZE: "Die Leiste sagt, welcher Daumen dran ist.\nSchieb ihn ins Grün.",
-	Step.PULL: "Flache lila Pickel ziehst du auseinander.",
-	Step.MISTAKES: "Nicht ins Rote!\nDer andere Daumen hält still.",
+	Step.GRIP: "Leg beide Daumen links und rechts neben den Pickel. Schau auf den Pickel.",
+	Step.SQUEEZE: "Drück mit beiden Daumen langsam und gleich fest. Warte, bis der Kopf kommt.",
+	Step.UNEVEN: "Der ist schief. Zieh erst mit dem anderen Daumen nach, bis er rund ist.",
+	Step.MISTAKES: "Drück einmal absichtlich schief:\nnur mit einem Daumen.",
+	Step.PULL: "Flache lila Pickel ziehst du auseinander. Langsam und gleich weit.",
 	Step.BLACKHEAD: "Mit einem Finger wegwischen.",
 	Step.SORE: "Nicht anfassen, das tut weh!",
 	Step.DONE: "Später kommen dicke Brocken:\nerst quetschen, dann ziehen. Los geht's!",
 }
 const RIPENESS_FIRST := "Reif oder nicht?\nSo sehen Pickel aus."
 const REGRIP_TEXT := "Leg beide Daumen wieder neben den Pickel."
-const RETURN_TEXT := "Zurück!\nLass beide Daumen locker."
-const SQUEEZE_BOTH_TEXT := "Beide!\nDrück bis zum Plopp."
-const PULL_STEP_TEXT := "Zieh den Daumen nach außen, ins Grün."
-const PULL_BOTH_TEXT := "Beide!\nZieh bis zum Plopp."
-const MISTAKE_TEXT := "Fehler kosten hier nichts.\nDrei Fehler, und er ist zerquetscht."
+const ROUND_TEXT := "Jetzt ist er rund.\nJetzt beide gleich, bis er ploppt."
+const TOO_HARD_TEXT := "Und jetzt einmal zu fest:\nbeide Daumen schnell ganz rein."
+const RED_TEXT := "Rot heißt: Es tut weh.\nZu viel davon, und er ist zerquetscht."
 
 var step: Step = Step.RIPENESS
 ## The real game, in practice mode.
 var game: Game
 ## The pimple the current step is about (null for none).
 var pimple: Pimple = null
+## Step 5: seconds the player has seen the lopsided and the too hard reaction.
+var seen_lopsided: float = 0.0
+var seen_too_hard: float = 0.0
 
 ## Seconds in the current step.
 var _step_time: float = 0.0
@@ -63,6 +74,10 @@ var _step_time: float = 0.0
 var _row: Array[Pimple] = []
 var _ripened: bool = false
 var _overripe_clock: float = 0.0
+## Step 4: the player made it round once.
+var _rounded: bool = false
+## Step 5: seconds since both reactions were seen.
+var _both_seen_time: float = 0.0
 var _ghost: Ghost = Ghost.NONE
 var _text: String = ""
 
@@ -102,16 +117,17 @@ func advance(delta: float) -> void:
 				_enter(Step.SQUEEZE)
 			else:
 				pimple.targets_left = 1.0
-		Step.SQUEEZE, Step.PULL:
+		Step.SQUEEZE, Step.UNEVEN, Step.PULL:
+			if step == Step.UNEVEN and game.gripped() == pimple and pimple.progress > 0.05:
+				_rounded = _rounded or not pimple.lopsided
 			if pimple.state == Pimple.State.POPPED:
 				_enter((step + 1) as Step)
 			elif pimple.state == Pimple.State.CRUSHED:
-				# Three mistakes: a fresh one, the step again.
+				# Too much: a fresh one, the step again.
 				pimple.free()
 				_enter(step)
 		Step.MISTAKES:
-			if pimple.is_resolved():
-				_enter(Step.BLACKHEAD)
+			_update_mistakes(delta)
 		Step.BLACKHEAD:
 			if pimple.state == Pimple.State.POPPED:
 				_enter(Step.SORE)
@@ -165,20 +181,26 @@ func _enter(new_step: Step) -> void:
 			_overripe_clock = 0.0
 		Step.GRIP:
 			_clear()
-			pimple = _place(Pimple.Kind.SQUEEZE, SPOT, [Pimple.Thumb.LEFT], 2)
+			pimple = _place(Pimple.Kind.SQUEEZE, SPOT)
 			pimple.targets_left = 1.0
 		Step.SQUEEZE:
 			# The grip from the step before goes on; a crushed one is replaced.
 			if not is_instance_valid(pimple) or pimple.is_resolved():
 				_clear()
-				pimple = _place(Pimple.Kind.SQUEEZE, SPOT, [Pimple.Thumb.LEFT], 2)
-		Step.PULL:
+				pimple = _place(Pimple.Kind.SQUEEZE, SPOT)
+		Step.UNEVEN:
 			_clear()
-			pimple = _place(Pimple.Kind.PULL, SPOT, [Pimple.Thumb.RIGHT], 2)
+			pimple = _place(Pimple.Kind.SQUEEZE, SPOT, UNEVEN_LEAD)
+			_rounded = false
 		Step.MISTAKES:
 			_clear()
-			var thumbs: Array = [Pimple.Thumb.LEFT, Pimple.Thumb.RIGHT]
-			pimple = _place(Pimple.Kind.SQUEEZE, SPOT, thumbs, 3)
+			pimple = _place(Pimple.Kind.SQUEEZE, SPOT)
+			seen_lopsided = 0.0
+			seen_too_hard = 0.0
+			_both_seen_time = 0.0
+		Step.PULL:
+			_clear()
+			pimple = _place(Pimple.Kind.PULL, SPOT)
 		Step.BLACKHEAD:
 			_clear()
 			pimple = _place(Pimple.Kind.BLACKHEAD, SPOT)
@@ -189,6 +211,7 @@ func _enter(new_step: Step) -> void:
 		Step.DONE:
 			_clear()
 			pimple = _place(Pimple.Kind.DEEP, SPOT)
+			pimple.lead = 0.0
 	_update_text()
 	_update_ghost()
 	_next_button.visible = _shows_next()
@@ -203,19 +226,14 @@ func _clear() -> void:
 
 
 ## A ripe pimple of `kind` at `spot` (normalized), frozen (it never bursts or
-## heals here), with `thumbs` for its steps.
-func _place(kind: Pimple.Kind, spot: Vector2, thumbs: Array = [], steps: int = 2) -> Pimple:
-	var level := game.level.duplicate() as LevelData
-	level.steps_per_pimple = steps
-	var before := game.level
-	game.level = level
+## heals here), grown evenly unless `lead` says otherwise.
+func _place(kind: Pimple.Kind, spot: Vector2, lead: float = 0.0) -> Pimple:
 	var one := game.spawn_pimple(kind)
-	game.level = before
 	var character: Character = game.get_node("%Character")
 	one.position = character.normalized_to_local(spot)
 	one.set_stage(Pimple.State.RIPE)
 	one.frozen = true
-	one.set_thumbs(thumbs)
+	one.lead = lead
 	return one
 
 
@@ -238,6 +256,33 @@ func _update_ripeness(delta: float) -> void:
 			_overripe_clock = 0.0
 
 
+## Step 5: the player works it lopsided on purpose, then too hard, and sees the red
+## each time (counted while the irritation rises). Until both were seen the pimple
+## barely gives; one that gets crushed on the way (or pops afterwards) is replaced;
+## what was seen stays.
+func _update_mistakes(delta: float) -> void:
+	if pimple.is_resolved():
+		pimple.free()
+		pimple = _place(Pimple.Kind.SQUEEZE, SPOT)
+		return
+	if not _mistakes_seen():
+		# It does not give before both were seen, so pushing far stays too hard.
+		pimple.progress = minf(pimple.progress, MISTAKES_HOLD)
+	if game.gripped() == pimple and pimple.irritation_rising:
+		if pimple.lopsided:
+			seen_lopsided += delta
+		elif pimple.too_hard and seen_lopsided >= SEE_TIME:
+			seen_too_hard += delta
+	if _mistakes_seen():
+		_both_seen_time += delta
+		if _both_seen_time >= MISTAKES_AFTER:
+			_enter(Step.PULL)
+
+
+func _mistakes_seen() -> bool:
+	return seen_lopsided >= SEE_TIME and seen_too_hard >= SEE_TIME
+
+
 func _update_text() -> void:
 	var shown := TEXTS[step]
 	match step:
@@ -245,27 +290,26 @@ func _update_text() -> void:
 			if not _ripened:
 				shown = RIPENESS_FIRST
 		Step.SQUEEZE, Step.PULL:
-			shown = _work_text()
+			if _lifted():
+				shown = REGRIP_TEXT
+		Step.UNEVEN:
+			if _rounded:
+				shown = ROUND_TEXT
+			if _lifted():
+				shown = REGRIP_TEXT
 		Step.MISTAKES:
-			if pimple.mistakes > 0:
-				shown = MISTAKE_TEXT
+			if _mistakes_seen():
+				shown = RED_TEXT
+			elif seen_lopsided >= SEE_TIME:
+				shown = TOO_HARD_TEXT
 	if shown != _text:
 		_text = shown
 		_text_label.text = shown
 
 
-## Steps 3 and 4: what to do now with the pimple.
-func _work_text() -> String:
-	var pull := step == Step.PULL
-	if game.gripped() != pimple:
-		if pimple.steps_done == 0 and pimple.mistakes == 0:
-			return TEXTS[step]
-		return REGRIP_TEXT
-	if pimple.phase == Pimple.Phase.RETURN:
-		return RETURN_TEXT
-	if pimple.current_thumb() == Pimple.Thumb.BOTH:
-		return PULL_BOTH_TEXT if pull else SQUEEZE_BOTH_TEXT
-	return PULL_STEP_TEXT if pull else TEXTS[Step.SQUEEZE]
+## True when the thumbs let go of a pimple they already worked on.
+func _lifted() -> bool:
+	return game.gripped() != pimple and pimple.progress > 0.0
 
 
 func _update_ghost() -> void:
@@ -275,13 +319,20 @@ func _update_ghost() -> void:
 	match step:
 		Step.GRIP:
 			_ghost = Ghost.GRIP
-		Step.SQUEEZE, Step.PULL, Step.MISTAKES:
+		Step.SQUEEZE, Step.PULL:
+			_ghost = Ghost.PUSH if game.gripped() == pimple else Ghost.GRIP
+		Step.UNEVEN:
 			if game.gripped() != pimple:
 				_ghost = Ghost.GRIP
-			elif pimple.phase == Pimple.Phase.RETURN:
-				_ghost = Ghost.RETURN
 			else:
-				_ghost = Ghost.STEP
+				_ghost = Ghost.PUSH if _rounded else Ghost.CATCH_UP
+		Step.MISTAKES:
+			if game.gripped() != pimple:
+				_ghost = Ghost.GRIP
+			elif seen_lopsided < SEE_TIME:
+				_ghost = Ghost.ONE_SIDE
+			elif seen_too_hard < SEE_TIME:
+				_ghost = Ghost.HARD
 		Step.BLACKHEAD:
 			_ghost = Ghost.SWIPE
 
@@ -325,26 +376,41 @@ func _draw_ghosts() -> void:
 		return
 	var points := grip_points()
 	if _ghost != Ghost.GRIP:
-		# The real thumbs cover the pimple: show it above, where it can be seen.
+		# The real thumbs hold the pimple: show it above, where it can be seen.
 		for i in 2:
 			points[i] += Vector2(0, -GHOST_LIFT)
 	var squeeze := pimple.current_motion() == Balancing.Motion.SQUEEZE
+	var travel := _ghost_travel(t)
 	for i in 2:
-		var side := Pimple.Thumb.LEFT if i == 0 else Pimple.Thumb.RIGHT
 		var inward := 1.0 if i == 0 else -1.0
 		var way := inward if squeeze else -inward
 		var at := points[i]
-		match _ghost:
-			Ghost.GRIP:
-				var come := 1.0 - smoothstep(0.05, 0.5, t)
-				at += Vector2(-inward * 50.0, 170.0) * come
-			Ghost.STEP:
-				if pimple.is_active(side):
-					var push := smoothstep(0.1, 0.45, t) * (1.0 - smoothstep(0.7, 0.9, t))
-					at.x += way * GHOST_TRAVEL * push
-			Ghost.RETURN:
-				at.x += way * GHOST_TRAVEL * (1.0 - smoothstep(0.15, 0.6, t))
+		if _ghost == Ghost.GRIP:
+			var come := 1.0 - smoothstep(0.05, 0.5, t)
+			at += Vector2(-inward * 50.0, 170.0) * come
+		else:
+			at.x += way * GHOST_TRAVEL * travel[i]
 		_ghost_thumb(at, "L" if i == 0 else "R", fade)
+
+
+## How far each ghost thumb has moved (0 to 1, left and right) at loop time `t`.
+func _ghost_travel(t: float) -> Vector2:
+	var back := 1.0 - smoothstep(0.8, 0.95, t)
+	match _ghost:
+		Ghost.PUSH:
+			var slow := smoothstep(0.05, 0.75, t) * back
+			return Vector2(slow, slow)
+		Ghost.CATCH_UP:
+			# The thin side (right: the left one is thick) first, then both.
+			var thin := smoothstep(0.05, 0.35, t) * UNEVEN_LEAD
+			var both := smoothstep(0.4, 0.75, t) * (1.0 - UNEVEN_LEAD)
+			return Vector2(both, thin + both) * back
+		Ghost.ONE_SIDE:
+			return Vector2(smoothstep(0.05, 0.4, t) * 0.7 * back, 0.0)
+		Ghost.HARD:
+			var fast := smoothstep(0.05, 0.15, t) * back
+			return Vector2(fast, fast)
+	return Vector2.ZERO
 
 
 ## A ghost thumb whose tip (the nail) is at `tip`.
