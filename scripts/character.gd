@@ -18,6 +18,8 @@ const ZONE_COLORS: Array[Color] = [
 ]
 
 var mood: Mood = Mood.NEUTRAL
+## Seconds the face still cries after a scream, whatever the Aua level says.
+var scream_left: float = 0.0
 var debug_overlay_visible: bool = false
 
 ## Current sideways offset of a twitch (the pimples move with it).
@@ -50,6 +52,7 @@ func setup(level: LevelData, balancing: Balancing, rng: RandomNumberGenerator) -
 	_rng = rng
 	_face.texture = level.image_neutral
 	mood = Mood.NEUTRAL
+	scream_left = 0.0
 	twitch_offset = Vector2.ZERO
 	_twitch_time = -1.0
 	if has_twitch():
@@ -73,8 +76,12 @@ func next_twitch_in() -> float:
 	return 0.0 if is_twitching() else _twitch_wait
 
 
-## Moves the twitch forward. The game calls this from its advance().
+## Moves the scream and the twitch forward. The game calls this from its advance().
 func advance(delta: float) -> void:
+	if scream_left > 0.0:
+		scream_left = maxf(scream_left - delta, 0.0)
+		if scream_left == 0.0:
+			_show_mood()
 	if not has_twitch():
 		return
 	if is_twitching():
@@ -119,10 +126,24 @@ func set_aua(aua: float) -> void:
 		wanted = Mood.CRY
 	elif aua >= _balancing.aua_twitch_from:
 		wanted = Mood.TWITCH
-	if wanted == mood:
-		return
-	mood = wanted
-	match mood:
+	if wanted != mood:
+		mood = wanted
+		_show_mood()
+
+
+## Cries for `seconds`, whatever the Aua level (a sore spot was touched).
+func scream(seconds: float) -> void:
+	scream_left = maxf(scream_left, seconds)
+	_show_mood()
+
+
+## The image on screen: the cry while screaming, else the one for the mood.
+func shown_mood() -> Mood:
+	return Mood.CRY if scream_left > 0.0 else mood
+
+
+func _show_mood() -> void:
+	match shown_mood():
 		Mood.NEUTRAL:
 			_face.texture = _level.image_neutral
 		Mood.TWITCH:
@@ -131,7 +152,7 @@ func set_aua(aua: float) -> void:
 			_face.texture = _level.image_cry
 
 
-func shake() -> void:
+func shake(strength: float = SHAKE_STRENGTH) -> void:
 	if _shake_tween:
 		_shake_tween.kill()
 	_shake_tween = create_tween()
@@ -139,8 +160,8 @@ func shake() -> void:
 	var step_time := SHAKE_TIME / (steps + 1)
 	var from := _shake_offset
 	for i in steps:
-		var strength := SHAKE_STRENGTH * (1.0 - float(i) / steps)
-		var offset := Vector2(randf_range(-1, 1), randf_range(-0.5, 0.5)) * strength
+		var amount := strength * (1.0 - float(i) / steps)
+		var offset := Vector2(randf_range(-1, 1), randf_range(-0.5, 0.5)) * amount
 		_shake_tween.tween_method(_set_shake_offset, from, offset, step_time)
 		from = offset
 	_shake_tween.tween_method(_set_shake_offset, from, Vector2.ZERO, step_time)

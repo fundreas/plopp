@@ -1,10 +1,12 @@
 extends Node
 ## Headless logic and flow checks without a test framework, started by
 ## tests/run_tests.gd. Runs the suites below in order and adds up their checks.
+## User arguments pick suites by file name, e.g. `-- test_pimples.gd` (default: all).
 
 const SUITES: Array[String] = [
 	"res://tests/test_pimples.gd",
 	"res://tests/test_game.gd",
+	"res://tests/test_thumbs.gd",
 	"res://tests/test_flow.gd",
 ]
 const BASE := preload("res://tests/test_base.gd")
@@ -20,7 +22,10 @@ func run() -> int:
 
 	var checks := 0
 	var failed := 0
+	var picked := OS.get_cmdline_user_args()
 	for path in SUITES:
+		if not picked.is_empty() and not picked.has(path.get_file()):
+			continue
 		var suite: BASE = load(path).new()
 		add_child(suite)
 		suite.reset_save()

@@ -19,7 +19,7 @@ Jede Körperregion (jedes Level) hat drei Bilder nach demselben Schema `<region>
 |---|---|
 | `*_neutral` | Aua-Meter unter 35 |
 | `*_twitch` | Aua-Meter ab 35 (Gesicht: zusammengekniffene Augen; Rücken: rote Ohren, Schweiß) |
-| `*_cry` | Aua-Meter ab 70 (jammert; Rücken: Tränen fliegen, Zittern) |
+| `*_cry` | Aua-Meter ab 70 (jammert; Rücken: Tränen fliegen, Zittern), und 1,5 s lang nach dem Berühren einer wunden Stelle, egal wie voll das Aua-Meter ist |
 
 - **Format:** SVG oder PNG. Für PNG die Datei z. B. `face_neutral.png` nennen und in der
   Leveldatei den Pfad anpassen (im Godot-Inspektor: Leveldatei anklicken, bei
@@ -59,16 +59,17 @@ Wer das Overlay dauerhaft sehen will: in `data/balancing.tres` `debug_overlay = 
 
 ## Pickel (`pimples/`) und UI (`ui/`)
 
-Pickel (auch Mitesser, tiefer Brocken und Boss), Druckring und Partikel werden per Code
-gezeichnet, `pimples/` ist deshalb leer.
+Pickel (Quetsch- und Zieh-Pickel, Mitesser, tiefer Brocken und Boss), Pfeile, Daumen-Leiste,
+Flecken, wunde Stellen und Partikel werden per Code gezeichnet, `pimples/` ist deshalb leer.
 `ui/theme.tres` ist das Theme für Schriftgröße, Textfarbe und Buttons.
 
 ## Neues Level
 
 1. Drei Bilder `<region>_neutral`, `_twitch`, `_cry` (3:4) nach `character/` legen.
 2. In Godot eine Leveldatei kopieren (z. B. `data/levels/chest.tres` → `data/levels/arm.tres`),
-   darin `id` (eindeutig, für den Spielstand), `title`, die drei Bilder, Anzahl je Pickeltyp,
-   Reifefaktor, Zuckeln, Zonen, Zeit und Sterne-Schwellen anpassen.
+   darin `id` (eindeutig, für den Spielstand), `title`, die drei Bilder, Anzahl je Pickeltyp
+   (Quetsch- und Zieh-Pickel etwa gleich viele), Schritte je Pickel, Reifefaktor, Zuckeln, Zonen,
+   Zeit und Sterne-Schwellen anpassen.
 3. In `data/levels/levels.tres` die neue Datei hinten an die Liste *Levels* hängen.
 
 Kein Code nötig. Das neue Level erscheint in der Levelauswahl und wird freigeschaltet, sobald
@@ -80,9 +81,10 @@ Der `SoundManager` spielt diese Namen ab:
 
 | Name | Wann |
 |---|---|
-| `pop` | ein Pickel ploppt oder platzt, ein Mitesser ist raus, ein Treffer auf tiefen Brocken oder Boss |
-| `ouch_small` | zu schwach, unreif gedrückt, Mitesser nicht gewischt, Pickel selbst geplatzt |
-| `ouch_big` | zu fest gedrückt |
+| `pop` | ein Pickel ploppt oder platzt, ein Mitesser ist raus |
+| `ouch_small` | falscher Daumen, Schritt auf einem unreifen Pickel, Mitesser nicht gewischt, Pickel selbst geplatzt (nicht bei nur aufgelegten oder abgehobenen Daumen: das kostet nichts) |
+| `ouch_big` | zu fest (Marke im roten Feld), Pickel zerquetscht |
+| `scream` | ein Finger auf einer wunden Stelle: die Figur schreit „AUAAA!“ (eine längere, laute Aufnahme passt hier) |
 | `fail` | Level ohne Stern beendet oder Figur geflüchtet |
 | `win` | Level mit mindestens einem Stern geschafft |
 

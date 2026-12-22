@@ -1,14 +1,24 @@
 extends "res://tests/test_base.gd"
-## Rules of a round: points, combo, Aua, spawning, level end, levels and regions.
+## Rules of a round: points, combo, Aua, mistakes, sore spots, spawning, level end,
+## levels and regions.
+
+## Squeeze, pull, blackhead, deep and boss count per level.
+const LEVEL_COUNTS := {
+	"face": [5, 5, 2, 0, 1],
+	"back": [5, 5, 3, 2, 1],
+	"chest": [5, 5, 3, 3, 1],
+}
 
 
 func run_tests() -> void:
-	await _test_combo_in_game()
+	await _test_points_in_game()
+	await _test_points_per_type()
+	await _test_mistakes_in_game()
+	await _test_crush_in_game()
 	await _test_aua_values_and_moods()
-	await _test_first_touch_wins()
-	await _test_blackhead_in_game()
-	await _test_deep_in_game()
-	await _test_boss_in_game()
+	await _test_one_pimple_in_work()
+	await _test_sore_spot_touch()
+	await _test_sore_spot_spawning()
 	await _test_hints()
 	await _test_spawning()
 	await _test_spacing()
@@ -24,51 +34,152 @@ func run_tests() -> void:
 	_test_sound_manager_silent()
 
 
-func _test_combo_in_game() -> void:
-	var game := await _new_game(ONLY_NORMAL)
+func _test_points_in_game() -> void:
+	var game := await _new_game(QUIET)
 	var gains: Array[int] = []
 	for i in 9:
-		gains.append(_score_gain(game, Pimple.State.RIPE, 0.7))
-	_check_eq(gains, [100, 150, 200, 250, 300, 350, 400, 400, 400], "perfect pops, capped at x4")
-	_check_eq(game.streak, 9, "streak after 9 perfect pops")
+		gains.append(_score_gain(game))
+	_check_eq(gains, [100, 150, 200, 250, 300, 350, 400, 400, 400], "clean pops, capped at x4")
+	_check_eq(game.streak, 9, "streak after 9 clean pops")
 
-	_check_eq(_score_gain(game, Pimple.State.RIPE, 0.3), 0, "too weak scores nothing")
-	_check_eq(game.streak, 0, "too weak resets the combo")
-	_check_eq(_score_gain(game, Pimple.State.RIPE, 0.7), 100, "first perfect after too weak")
-	_check_eq(_score_gain(game, Pimple.State.RIPE, 0.7), 150, "second perfect after too weak")
-	_check_eq(_score_gain(game, Pimple.State.RIPE, 0.9), 50, "too hard scores 50 flat")
-	_check_eq(game.streak, 0, "too hard resets the combo")
-	_check_eq(_score_gain(game, Pimple.State.RIPE, 0.7), 100, "first perfect after too hard")
-	_check_eq(_score_gain(game, Pimple.State.UNRIPE, 0.7), 0, "unripe scores nothing")
-	_check_eq(game.streak, 0, "unripe resets the combo")
-	_check_eq(_score_gain(game, Pimple.State.RIPE, 0.7), 100, "first perfect after unripe")
-
+	_check_eq(_score_gain(game, Pimple.Kind.SQUEEZE, false), 50, "messy pop: half, no multiplier")
+	_check_eq(game.streak, 0, "the mistake reset the combo")
+	_check_eq(_score_gain(game), 100, "first clean pop after a mistake")
+	_check_eq(_score_gain(game), 150, "second clean pop after a mistake")
+	# A messy pop does not touch the combo (only its mistake did).
 	var pimple := game.spawn_pimple()
-	pimple.set_stage(Pimple.State.OVERRIPE)
+	pimple.set_stage(Pimple.State.RIPE)
+	pimple.set_thumbs([Pimple.Thumb.LEFT])
+	_grip(game, pimple)
+	_thumbs_to(game, pimple, 90, 0)
+	_lift(game, pimple)
+	_check_eq(game.streak, 0, "mistake: combo reset")
+	_check_eq(_score_gain(game), 100, "clean pop in between")
 	var before := game.score
+	_work(game, pimple)
+	_check_eq(game.score - before, 50, "messy pop finished later: 50")
+	_check_eq(game.streak, 1, "messy pop keeps the combo as it is")
+
+	pimple = game.spawn_pimple()
+	pimple.set_stage(Pimple.State.OVERRIPE)
+	before = game.score
 	pimple.advance(_balancing.overripe_time + 0.1)
 	_check_eq(game.score - before, _balancing.points_burst, "burst costs 50 points")
 	_check_eq(game.streak, 0, "burst resets the combo")
+	_check(_effect_texts(game).has("Geplatzt! -50"), "burst text")
+	game.free()
+
+
+func _test_points_per_type() -> void:
+	var game := await _new_game(QUIET)
+	var cases := [
+		[Pimple.Kind.SQUEEZE, true, 100],
+		[Pimple.Kind.PULL, true, 100],
+		[Pimple.Kind.DEEP, true, 200],
+		[Pimple.Kind.BOSS, true, 500],
+		[Pimple.Kind.SQUEEZE, false, 50],
+		[Pimple.Kind.PULL, false, 50],
+		[Pimple.Kind.DEEP, false, 100],
+		[Pimple.Kind.BOSS, false, 250],
+	]
+	for case in cases:
+		game.streak = 0
+		var name: String = Pimple.Kind.keys()[case[0]]
+		var gain := _score_gain(game, case[0], case[1])
+		_check_eq(gain, case[2], "%s %s: points" % [name, "clean" if case[1] else "messy"])
+	game.streak = 2
+	_check_eq(_score_gain(game, Pimple.Kind.BOSS), 1000, "boss clean at x2: 1000")
+	_check(_effect_texts(game).has("Boss erledigt! +1000"), "boss text")
+	game.streak = 2
+	_check_eq(_score_gain(game, Pimple.Kind.DEEP), 400, "deep clean at x2: 400")
+	_check(_effect_texts(game).has("Plopp! +400"), "clean pop text")
+	_check(_effect_texts(game).has("Plopp +250"), "messy pop text")
+	game.free()
+
+
+func _test_mistakes_in_game() -> void:
+	var game := await _new_game(QUIET)
+	var pimple := game.spawn_pimple()
+	pimple.set_stage(Pimple.State.RIPE)
+	pimple.set_thumbs([Pimple.Thumb.LEFT])
+	game.streak = 3
+	_grip(game, pimple)
+	_thumbs_to(game, pimple, 85, 0)
+	_check(is_equal_approx(game.aua, 12.0), "too hard: Aua +12 (%s)" % game.aua)
+	_check_eq(game.streak, 0, "too hard: combo reset")
+	_check(_effect_texts(game).has("Zu fest!"), "too hard: text")
+	_check(game.gripped() == pimple, "too hard: still held")
+	_check_eq(game.score, 0, "too hard: no points")
+	_thumbs_to(game, pimple, 0, 0)
+	game.streak = 3
+	_thumbs_to(game, pimple, 20, 30)
+	_check(is_equal_approx(game.aua, 18.0), "wrong thumb: Aua +6 (%s)" % game.aua)
+	_check_eq(game.streak, 0, "wrong thumb: combo reset")
+	_check(_effect_texts(game).has("Falscher Daumen!"), "wrong thumb: text")
+	_check_eq(pimple.mistakes, 2, "two mistakes")
+	# The step is repeated and the pimple finished with mistakes.
+	_thumbs_to(game, pimple, 0, 0)
+	_game_step(game, pimple)
+	_game_step(game, pimple)
+	_check_eq(pimple.state, Pimple.State.POPPED, "popped after two mistakes")
+	_check_eq(game.score, 50, "messy: 50")
+	_lift(game, pimple)
+	game.free()
+
+
+func _test_crush_in_game() -> void:
+	var game := await _new_game(QUIET)
+	var pimple := game.spawn_pimple()
+	pimple.set_stage(Pimple.State.RIPE)
+	pimple.set_thumbs([Pimple.Thumb.LEFT])
+	game.score = 30
+	_grip(game, pimple)
+	for i in 2:
+		_thumbs_to(game, pimple, 90, 0)
+		_thumbs_to(game, pimple, 0, 0)
+	game.aua = 0.0
+	game.streak = 2
+	_thumbs_to(game, pimple, 90, 0)
+	_check_eq(pimple.state, Pimple.State.CRUSHED, "third mistake: crushed")
+	_check(is_equal_approx(game.aua, _balancing.aua_crush), "crushed: Aua +15 (%s)" % game.aua)
+	_check_eq(game.score, 0, "crushed: -50, not below 0")
+	_check_eq(game.streak, 0, "crushed: combo reset")
+	_check(_effect_texts(game).has("Zerquetscht! -50"), "crushed: text")
+	_check(game.gripped() == null, "crushed: grip ends")
+	_check(game.sore_spot_at(pimple.global_position) == pimple, "crushed: sore spot")
+	_lift(game, pimple)
+	game.score = 200
+	var deep := game.spawn_pimple(Pimple.Kind.DEEP)
+	deep.set_stage(Pimple.State.RIPE)
+	deep.set_thumbs([Pimple.Thumb.RIGHT])
+	_grip(game, deep)
+	for i in 3:
+		_thumbs_to(game, deep, 0, 90)
+		_thumbs_to(game, deep, 0, 0)
+	_check_eq(game.score, 150, "deep crushed: -50")
+	_lift(game, deep)
+	# The boss only hurts.
+	var boss := game.spawn_pimple(Pimple.Kind.BOSS)
+	boss.set_thumbs([Pimple.Thumb.LEFT])
+	game.aua = 0.0
+	_grip(game, boss)
+	for i in 4:
+		_thumbs_to(game, boss, 80, 0)
+		_thumbs_to(game, boss, 0, 0)
+	_check(is_equal_approx(game.aua, 4 * _balancing.aua_too_hard), "boss: Aua per mistake")
+	_check_eq(boss.state, Pimple.State.PRESSING, "boss: never crushed")
+	_lift(game, boss)
 	game.free()
 
 
 func _test_aua_values_and_moods() -> void:
-	var game := await _new_game(ONLY_NORMAL)
-	var cases := [
-		[Pimple.State.RIPE, 0.3, _balancing.aua_too_weak, "too weak"],
-		[Pimple.State.RIPE, 0.9, _balancing.aua_too_hard, "too hard"],
-		[Pimple.State.UNRIPE, 0.7, _balancing.aua_unripe, "unripe"],
-		[Pimple.State.RIPE, 0.7, 0.0, "perfect"],
-	]
-	for case in cases:
-		var before := game.aua
-		_score_gain(game, case[0], case[1])
-		_check(is_equal_approx(game.aua - before, case[2]), "Aua for %s: %s" % [case[3], case[2]])
+	var game := await _new_game(QUIET)
 	var pimple := game.spawn_pimple()
 	pimple.set_stage(Pimple.State.OVERRIPE)
-	var aua_before := game.aua
 	pimple.advance(_balancing.overripe_time + 0.1)
-	_check(is_equal_approx(game.aua - aua_before, _balancing.aua_burst), "Aua for burst")
+	_check(is_equal_approx(game.aua, _balancing.aua_burst), "Aua for burst")
+	_score_gain(game)
+	_check(game.aua <= _balancing.aua_burst, "no Aua for a clean pop")
 
 	game.aua = 10.0
 	game.advance(2.0)
@@ -90,151 +201,159 @@ func _test_aua_values_and_moods() -> void:
 	game.free()
 
 
-func _test_first_touch_wins() -> void:
-	var game := await _new_game(ONLY_NORMAL)
+func _test_one_pimple_in_work() -> void:
+	var game := await _new_game(QUIET)
 	var first := game.spawn_pimple()
-	var second := game.spawn_pimple()
+	var second := game.spawn_pimple(Pimple.Kind.BLACKHEAD)
 	first.set_stage(Pimple.State.RIPE)
-	second.set_stage(Pimple.State.RIPE)
-	game.handle_touch(0, true, first.global_position)
-	game.handle_touch(1, true, second.global_position)
-	_check_eq(first.state, Pimple.State.PRESSING, "first touch presses")
-	_check_eq(second.state, Pimple.State.RIPE, "second touch is ignored")
-	game.handle_touch(1, false, second.global_position)
-	_check_eq(first.state, Pimple.State.PRESSING, "releasing the other finger changes nothing")
-	game.handle_touch(0, false, first.global_position)
-	_check_eq(first.state, Pimple.State.RIPE, "release of the first finger judges")
+	_grip(game, first)
+	_check(game.gripped() == first, "thumbs hold the first pimple")
+	game.handle_touch(2, true, second.global_position)
+	game.handle_drag(2, second.global_position + Vector2(120, 0))
+	_check_eq(second.state, Pimple.State.RIPE, "a third finger swipes nothing")
+	game.handle_mouse_button(true, second.global_position)
+	game.handle_mouse_motion(second.global_position + Vector2(120, 0))
+	_check_eq(second.state, Pimple.State.RIPE, "the mouse swipes nothing while thumbs hold one")
+	game.handle_mouse_button(false, second.global_position)
+	_lift(game, first)
+	game.handle_mouse_button(true, second.global_position)
+	_grip(game, first)
+	_check(game.gripped() == null, "thumbs ignored while the mouse holds one")
+	game.handle_mouse_button(false, second.global_position)
+	_lift(game, first)
 	var far := first.global_position + Vector2(Pimple.TOUCH_RADIUS + 40.0, 0)
 	_check(game.pimple_at(far) == null or game.pimple_at(far) == second, "no hit far away")
 	game.free()
 
 
-func _test_blackhead_in_game() -> void:
-	var game := await _new_game(ONLY_NORMAL)
-	var pimple := game.spawn_pimple(Pimple.Kind.BLACKHEAD)
-	game.streak = 3
-	var pos := pimple.global_position
-	game.handle_touch(0, true, pos)
-	game.handle_drag(0, pos + Vector2(50, 0))
-	game.handle_drag(0, pos + Vector2(100, 0))
-	_check_eq(pimple.state, Pimple.State.POPPED, "game: swipe removes the blackhead")
-	_check_eq(game.score, 75, "blackhead: 75 points flat")
-	_check_eq(game.streak, 3, "blackhead: combo not raised")
-	_check_eq(game.aua, 0.0, "blackhead: no Aua")
-	game.handle_touch(0, false, pos + Vector2(100, 0))
-
-	pimple = game.spawn_pimple(Pimple.Kind.BLACKHEAD)
-	pos = pimple.global_position
-	game.handle_touch(0, true, pos)
-	game.handle_touch(0, false, pos)
-	_check_eq(game.streak, 0, "blackhead tap: combo reset")
-	_check(is_equal_approx(game.aua, _balancing.aua_no_swipe), "blackhead tap: Aua +5")
-	_check_eq(_effect_texts(game).count("Wischen!"), 2, "blackhead tap: text Wischen! after hint")
-	_check_eq(game.score, 75, "blackhead tap: no points")
-
-	game.streak = 2
-	game.aua = 0.0
-	game.handle_touch(0, true, pos)
-	game.advance(0.7)
-	_check_eq(game.streak, 0, "blackhead held too long: combo reset")
-	_check(is_equal_approx(game.aua, _balancing.aua_no_swipe), "held too long: Aua +5")
-	game.handle_drag(0, pos + Vector2(120, 0))
-	_check_eq(pimple.state, Pimple.State.RIPE, "blackhead held too long: later swipe ignored")
-	game.handle_touch(0, false, pos + Vector2(120, 0))
-
-	# Another finger's drag does not count.
-	game.handle_touch(0, true, pos)
-	game.handle_drag(1, pos + Vector2(120, 0))
-	_check_eq(pimple.state, Pimple.State.PRESSING, "drag of another finger ignored")
-	game.handle_touch(0, false, pos)
-	game.free()
-
-
-func _test_deep_in_game() -> void:
-	var game := await _new_game(ONLY_NORMAL)
-	var pimple := game.spawn_pimple(Pimple.Kind.DEEP)
+## A sore spot left by a burst: a finger going down on it hurts, once per touch, and
+## that finger counts for nothing.
+func _test_sore_spot_touch() -> void:
+	var game := await _new_game(QUIET)
+	var character: Character = game.get_node("%Character")
+	var spot := game.spawn_pimple()
+	spot.set_stage(Pimple.State.OVERRIPE)
+	spot.advance(_balancing.overripe_time + 0.1)
+	_check_eq(spot.state, Pimple.State.BURST, "burst for the sore spot")
+	var pos := spot.global_position
+	_clear(game)
+	game.score = 350
+	game.streak = 4
+	var aua := game.aua
+	game.handle_touch(0, true, pos + Vector2(_balancing.sore_spot_radius, 0))
+	_check_eq(game.score, 250, "sore spot: -100")
+	_check(is_equal_approx(game.aua - aua, _balancing.aua_sore), "sore spot: Aua +20")
+	_check_eq(game.streak, 0, "sore spot: combo reset")
+	_check_eq(_effect_texts(game), ["AUAAA!"], "sore spot: AUAAA!")
+	_check_eq(character.shown_mood(), Character.Mood.CRY, "sore spot: he cries")
+	_check_eq(character.mood, Character.Mood.NEUTRAL, "...whatever the Aua meter says")
+	# The same touch moving around does nothing more.
+	game.handle_drag(0, pos + Vector2(5, 5))
+	game.handle_drag(0, pos)
+	_check_eq(game.score, 250, "once per touch")
+	game.advance(1.4)
+	_check_eq(character.shown_mood(), Character.Mood.CRY, "still crying at 1.4 s")
+	game.advance(0.15)
+	_check_eq(character.shown_mood(), Character.Mood.NEUTRAL, "back to the mood after 1.5 s")
+	# That finger does not count for a grip: a pimple beside it needs two other fingers.
+	var pimple := game.spawn_pimple()
 	pimple.set_stage(Pimple.State.RIPE)
-	_pop_with_touch(game, pimple, 0.7)
-	_check_eq(game.score, 50, "deep first press: 50 points")
-	_check_eq(game.streak, 1, "deep first press: combo +1")
-	_check(_effect_texts(game).has("Nochmal! +50"), "deep first press: text Nochmal!")
-	_check_eq(pimple.state, Pimple.State.RIPE, "deep first press: no pop")
-	_pop_with_touch(game, pimple, 0.7)
-	_check_eq(game.score, 50 + 300, "deep second press: 200 times 1.5")
-	_check_eq(game.streak, 2, "deep second press: combo +1")
-	_check_eq(pimple.state, Pimple.State.POPPED, "deep second press pops")
-
-	pimple = game.spawn_pimple(Pimple.Kind.DEEP)
-	pimple.set_stage(Pimple.State.RIPE)
-	_pop_with_touch(game, pimple, 0.7)
-	_pop_with_touch(game, pimple, 0.3)
-	_check_eq(game.streak, 0, "deep too weak: combo reset")
-	_check(is_equal_approx(game.aua, _balancing.aua_too_weak), "deep too weak: Aua +5")
-	var before := game.score
-	_pop_with_touch(game, pimple, 0.9)
-	_check_eq(game.score - before, _balancing.points_too_hard, "deep too hard: 50 flat")
-	_check_eq(pimple.state, Pimple.State.POPPED, "deep too hard pops")
-
-	pimple = game.spawn_pimple(Pimple.Kind.DEEP)
-	pimple.set_stage(Pimple.State.OVERRIPE)
-	before = game.score
-	pimple.advance(_balancing.overripe_time + 0.1)
-	_check_eq(game.score - before, _balancing.points_burst, "deep burst: -50")
+	pimple.global_position = pos + Vector2(150, 0)
+	game.handle_touch(1, true, pos + Vector2(300, 0))
+	_check(game.gripped() == null, "the finger on the sore spot is no thumb")
+	game.handle_touch(0, false, pos)
+	game.handle_touch(1, false, pos)
+	# Down again: hurts again. Just outside: nothing.
+	game.handle_touch(0, true, pos)
+	_check_eq(game.score, 150, "a new touch hurts again")
+	game.handle_touch(0, false, pos)
+	game.handle_touch(0, true, pos + Vector2(_balancing.sore_spot_radius + 1.0, 0))
+	_check_eq(game.score, 150, "just outside: nothing")
+	game.handle_touch(0, false, pos)
+	# After 15 s it has healed.
+	spot.advance(_balancing.sore_spot_time)
+	game.handle_touch(0, true, pos)
+	_check_eq(game.score, 150, "healed after 15 s: no penalty")
+	game.handle_touch(0, false, pos)
+	game.score = 50
+	var other := game.spawn_pimple()
+	other.set_stage(Pimple.State.OVERRIPE)
+	other.advance(_balancing.overripe_time + 0.1)
+	game.score = 50
+	game.handle_touch(0, true, other.global_position)
+	_check_eq(game.score, 0, "sore spot: not below 0")
+	game.handle_touch(0, false, pos)
 	game.free()
 
 
-func _test_boss_in_game() -> void:
-	var game := await _new_game(ONLY_NORMAL)
-	var boss := game.spawn_pimple(Pimple.Kind.BOSS)
-	var pos := boss.global_position
-	_check(game.pimple_at(pos + Vector2(boss.touch_radius() - 4.0, 0)) == boss, "boss touch area")
-	_check(game.pimple_at(pos + Vector2(boss.touch_radius() + 4.0, 0)) == null, "boss touch edge")
-	_pop_with_touch(game, boss, 0.9)
-	_check_eq(game.score, 0, "boss too hard: no points")
-	_check(is_equal_approx(game.aua, _balancing.aua_too_hard), "boss too hard: Aua +15")
-	_check_eq(boss.state, Pimple.State.RIPE, "boss too hard: no pop")
-	game.aua = 0.0
-	var gains: Array[int] = []
-	for pressure in [0.7, 0.75, 0.75]:
-		var before := game.score
-		_pop_with_touch(game, boss, pressure)
-		gains.append(game.score - before)
-	_check_eq(gains, [150, 225, 300], "boss phases: 150 times multiplier each")
-	_check_eq(game.streak, 3, "boss: combo +1 per phase")
-	_check_eq(boss.state, Pimple.State.POPPED, "boss pops after the third phase")
-	game.free()
+func _clear(game: Game) -> void:
+	for child in game.get_node("%Effects").get_children():
+		child.free()
 
-	# The boss counts toward "all resolved".
-	var overrides := ONLY_NORMAL.duplicate()
-	overrides.merge({"normal_count": 1, "boss_count": 1, "pimples_at_start": 2}, true)
-	game = await _new_game(overrides)
-	game.advance(FRAME)
-	var pimples := game.active_pimples()
-	_check_eq(pimples.size(), 2, "one normal and the boss")
-	pimples[0].set_stage(Pimple.State.RIPE)
-	_pop_with_touch(game, pimples[0], 0.7)
-	_check(not game.ended, "not ended while the boss is left")
-	for pressure in [0.7, 0.75, 0.75]:
-		_pop_with_touch(game, pimples[1], pressure)
-	_check(game.ended, "ended when the boss is popped")
-	_check_eq(game.end_reason, Game.EndReason.DONE, "boss popped: DONE")
+
+func _test_sore_spot_spawning() -> void:
+	var game := await _new_game({}, GameState.levels[0])
+	var worst := INF
+	for trial in 60:
+		for pimple in game.pimples():
+			pimple.free()
+		var spot := game.spawn_pimple()
+		spot.set_stage(Pimple.State.OVERRIPE)
+		spot.advance(_balancing.overripe_time + 0.1)
+		var second := game.spawn_pimple()
+		second.set_stage(Pimple.State.OVERRIPE)
+		second.advance(_balancing.overripe_time + 0.1)
+		for i in 2:
+			var pimple := game.spawn_pimple()
+			for sore: Pimple in [spot, second]:
+				var needed := game.required_distance(pimple.touch_radius(), sore.touch_radius())
+				worst = minf(worst, pimple.position.distance_to(sore.position) - needed)
+	_check(worst >= 0.0, "two sore spots: new pimples keep their distance (%.1f)" % worst)
 	game.free()
-	reset_save()
 
 
 func _test_hints() -> void:
-	var game := await _new_game(ONLY_NORMAL)
-	game.spawn_pimple(Pimple.Kind.NORMAL)
-	_check_eq(_effect_texts(game), [], "no hint for a normal pimple")
-	game.spawn_pimple(Pimple.Kind.BLACKHEAD)
-	game.spawn_pimple(Pimple.Kind.BLACKHEAD)
-	game.spawn_pimple(Pimple.Kind.DEEP)
-	game.spawn_pimple(Pimple.Kind.BOSS)
-	game.spawn_pimple(Pimple.Kind.DEEP)
-	_check_eq(
-		_effect_texts(game), ["Wischen!", "Zweimal!", "Boss! Dreimal!"], "one hint per new type"
-	)
+	var kinds := [
+		Pimple.Kind.SQUEEZE,
+		Pimple.Kind.BLACKHEAD,
+		Pimple.Kind.PULL,
+		Pimple.Kind.BLACKHEAD,
+		Pimple.Kind.DEEP,
+		Pimple.Kind.SQUEEZE,
+		Pimple.Kind.BOSS,
+		Pimple.Kind.DEEP,
+	]
+	var before := GameState.uses_mouse
+	GameState.uses_mouse = false
+	var game := await _new_game(QUIET)
+	for kind: Pimple.Kind in kinds:
+		game.spawn_pimple(kind)
+	var expected := [
+		"Daumen nach innen!",
+		"Wischen!",
+		"Daumen nach außen!",
+		"Erst quetschen, dann ziehen!",
+		"Boss! Erst quetschen, dann ziehen!",
+	]
+	_check_eq(_effect_texts(game), expected, "touch: one hint per new type")
+	# The long hints are wrapped to fit the screen.
+	_check_eq(game.text_width(), 704.0, "texts fit 720 px less 8 px on each side")
+	for label: Label in game.get_node("%Effects").get_children():
+		_check(
+			label.size.x <= game.text_width(),
+			"hint '%s' fits the width (%.0f px)" % [label.text, label.size.x]
+		)
+		var lines := label.text.count("\n") + 1
+		_check(lines <= 2, "hint '%s' on at most two lines" % label.text)
 	game.free()
+
+	GameState.uses_mouse = true
+	game = await _new_game(QUIET)
+	for kind: Pimple.Kind in kinds:
+		game.spawn_pimple(kind)
+	_check_eq(_effect_texts(game), ["Wischen!"], "mouse: only the blackhead hint")
+	game.free()
+	GameState.uses_mouse = before
 
 
 func _test_spawning() -> void:
@@ -277,8 +396,8 @@ func _test_spacing() -> void:
 		for trial in 150:
 			for pimple in game.pimples():
 				pimple.free()
-			var kinds := [Pimple.Kind.NORMAL, Pimple.Kind.DEEP, Pimple.Kind.BLACKHEAD]
-			kinds.append(Pimple.Kind.BOSS if trial % 2 == 0 else Pimple.Kind.NORMAL)
+			var kinds := [Pimple.Kind.SQUEEZE, Pimple.Kind.DEEP, Pimple.Kind.BLACKHEAD]
+			kinds.append(Pimple.Kind.BOSS if trial % 2 == 0 else Pimple.Kind.PULL)
 			for kind: Pimple.Kind in kinds:
 				game.spawn_pimple(kind)
 			var placed := game.pimples()
@@ -295,8 +414,8 @@ func _test_spacing() -> void:
 
 
 func _test_end_all_resolved() -> void:
-	var overrides := ONLY_NORMAL.duplicate()
-	overrides.merge({"normal_count": 3, "pimples_at_start": 3}, true)
+	var overrides := ONLY_SQUEEZE.duplicate()
+	overrides.merge({"squeeze_count": 3, "pimples_at_start": 3}, true)
 	var game := await _new_game(overrides)
 	game.advance(FRAME)
 	var pimples := game.active_pimples()
@@ -304,7 +423,7 @@ func _test_end_all_resolved() -> void:
 	for pimple in pimples:
 		_check(not game.ended, "not ended before all are resolved")
 		pimple.set_stage(Pimple.State.RIPE)
-		_pop_with_touch(game, pimple, 0.7)
+		_work(game, pimple)
 	_check(game.ended, "level ends when all are resolved")
 	_check_eq(game.end_reason, Game.EndReason.DONE, "end reason DONE")
 	_check_eq(GameState.last_score, 450, "result score handed to GameState")
@@ -330,13 +449,31 @@ func _test_end_fled() -> void:
 	game.advance(FRAME)
 	var pimple: Pimple = game.active_pimples()[0]
 	pimple.set_stage(Pimple.State.UNRIPE)
-	var presses_needed := ceili(_balancing.aua_max / _balancing.aua_unripe)
-	for i in presses_needed:
-		_check(not game.ended, "not fled after %d unripe presses" % i)
-		_pop_with_touch(game, pimple, 0.5)
+	# Each unripe step gives 10, less the decay while it is held in green.
+	var per_step := _balancing.aua_unripe - _balancing.aua_decay_per_second * HOLD
+	var steps_needed := ceili(_balancing.aua_max / per_step)
+	_grip(game, pimple)
+	for i in steps_needed:
+		_check(not game.ended, "not fled after %d unripe steps" % i)
+		_game_step(game, pimple)
 	_check(game.ended, "level ends when Aua reaches 100")
 	_check_eq(game.end_reason, Game.EndReason.FLED, "end reason FLED")
 	game.free()
+
+	# Fled gives no stars, whatever the score, and opens nothing.
+	reset_save()
+	game = await _new_game({})
+	game.advance(FRAME)
+	game.score = game.level.star_thresholds[2] + 100
+	game.add_aua(_balancing.aua_max)
+	_check_eq(game.end_reason, Game.EndReason.FLED, "fled with a three-star score")
+	_check_eq(GameState.last_stars, 0, "fled: 0 stars")
+	_check_eq(GameState.last_score, game.score, "fled: the score is kept")
+	_check_eq(SaveManager.best_stars("face"), 0, "fled: no stars saved")
+	_check(not GameState.is_unlocked(1), "fled: Rücken stays locked")
+	_check_eq(game.get_node("%Hud").get_node("%Banner").text, "Er ist geflüchtet!", "fled banner")
+	game.free()
+	reset_save()
 
 
 func _test_end_titles() -> void:
@@ -345,13 +482,13 @@ func _test_end_titles() -> void:
 	_check_eq(Game.end_title(Game.EndReason.DONE, 3), "Geschafft!", "done with 3 stars")
 	_check_eq(Game.end_title(Game.EndReason.TIME_UP, 0), "Zeit um!", "time up")
 	_check_eq(Game.end_title(Game.EndReason.FLED, 2), "Er ist geflüchtet!", "fled")
-	var overrides := ONLY_NORMAL.duplicate()
-	overrides.merge({"normal_count": 1, "pimples_at_start": 1}, true)
+	var overrides := ONLY_SQUEEZE.duplicate()
+	overrides.merge({"squeeze_count": 1, "pimples_at_start": 1}, true)
 	var game := await _new_game(overrides)
 	game.advance(FRAME)
 	var pimple: Pimple = game.active_pimples()[0]
 	pimple.set_stage(Pimple.State.RIPE)
-	_pop_with_touch(game, pimple, 0.9)
+	_work_messy(game, pimple)
 	_check(game.ended and game.end_reason == Game.EndReason.DONE, "finished with 50 points")
 	_check_eq(game.get_node("%Hud").get_node("%Banner").text, "Das war nix!", "banner with 0 stars")
 	game.free()
@@ -368,28 +505,61 @@ func _test_stars() -> void:
 			_check_eq(level.stars_for(t - 1), i, "%s: stars for %d" % [level.id, t - 1])
 			_check_eq(level.stars_for(t), i + 1, "%s: stars for %d" % [level.id, t])
 			_check_eq(t % 50, 0, "%s: threshold %d rounded to 50" % [level.id, t])
+		# 25, 50 and 75 % of the best possible round, rounded to 50.
+		var best := max_score(level)
+		for i in thresholds.size():
+			var want := roundi(best * 0.25 * (i + 1) / 50.0) * 50
+			_check_eq(
+				thresholds[i],
+				want,
+				"%s: star %d at %d %% of %d" % [level.id, i + 1, 25 * (i + 1), best]
+			)
+
+
+## Points of a perfect round: every pimple popped clean, the combo never broken,
+## the cheapest pimples first while the multiplier ramps up, blackheads flat, the
+## boss last.
+func max_score(level: LevelData) -> int:
+	var bases: Array[int] = []
+	for i in level.squeeze_count + level.pull_count:
+		bases.append(_balancing.points_clean)
+	for i in level.deep_count:
+		bases.append(_balancing.points_deep)
+	for i in level.boss_count:
+		bases.append(_balancing.points_boss)
+	var total := level.blackhead_count * _balancing.points_blackhead
+	for streak in bases.size():
+		total += roundi(bases[streak] * _balancing.combo_multiplier(streak))
+	return total
 
 
 func _test_level_composition() -> void:
 	var expected := {
-		"face": ["Gesicht", 10, 2, 0, 1],
-		"back": ["Rücken", 9, 3, 2, 1],
-		"chest": ["Brust", 9, 3, 3, 1],
+		"face": ["Gesicht", LEVEL_COUNTS["face"]],
+		"back": ["Rücken", LEVEL_COUNTS["back"]],
+		"chest": ["Brust", LEVEL_COUNTS["chest"]],
 	}
 	var ids: Array[String] = []
 	for level in GameState.levels:
 		ids.append(level.id)
 	_check_eq(ids, ["face", "back", "chest"], "levels in order")
 	for level in GameState.levels:
-		var want: Array = expected.get(level.id, ["?", 0, 0, 0, 0])
+		var want: Array = expected.get(level.id, ["?", []])
 		var got := [
 			level.title,
-			level.normal_count,
-			level.blackhead_count,
-			level.deep_count,
-			level.boss_count
+			[
+				level.squeeze_count,
+				level.pull_count,
+				level.blackhead_count,
+				level.deep_count,
+				level.boss_count
+			]
 		]
 		_check_eq(got, want, "%s: title and counts" % level.id)
+		_check(
+			absi(level.squeeze_count - level.pull_count) <= 1,
+			"%s: squeeze and pull about equal" % level.id
+		)
 		_check_eq(level.pimples_at_start, 3, "%s: 3 at the start" % level.id)
 		_check_eq(level.max_pimples_on_screen, 4, "%s: at most 4 on screen" % level.id)
 		_check(level.time_limit <= 90.0, "%s: time limit at most 90 s" % level.id)
@@ -413,6 +583,7 @@ func _test_level_composition() -> void:
 				"%s: blackheads" % level.id
 			)
 			_check_eq(order.count(Pimple.Kind.DEEP), level.deep_count, "%s: deep ones" % level.id)
+			_check_eq(order.count(Pimple.Kind.PULL), level.pull_count, "%s: pull ones" % level.id)
 			firsts[order.slice(0, 6)] = true
 		_check(firsts.size() > 5, "%s: types are mixed in random order" % level.id)
 	var back: LevelData = GameState.levels[1]
@@ -440,7 +611,7 @@ func _test_spawn_order_in_game() -> void:
 						_swipe(game, pimple)
 					_:
 						pimple.set_stage(Pimple.State.RIPE)
-						_pop_with_touch(game, pimple, 0.72)
+						_work(game, pimple)
 		_check_eq(kinds.size(), level.pimple_total(), "%s: everything spawned" % level.id)
 		_check_eq(kinds.back(), Pimple.Kind.BOSS, "%s: boss spawned last" % level.id)
 		_check(game.ended and game.end_reason == Game.EndReason.DONE, "%s: all resolved" % level.id)
@@ -448,27 +619,33 @@ func _test_spawn_order_in_game() -> void:
 	reset_save()
 
 
+## The figure jerks away under the thumbs: that is no thumb travel.
 func _test_back_twitch() -> void:
 	var back: LevelData = GameState.levels[1]
-	var game := await _new_game({"normal_count": 0, "blackhead_count": 0, "deep_count": 0}, back)
+	var only_boss := {"squeeze_count": 0, "pull_count": 0, "blackhead_count": 0, "deep_count": 0}
+	var game := await _new_game(only_boss, back)
 	var character: Character = game.get_node("%Character")
 	game.advance(FRAME)
 	var boss: Pimple = null
 	for pimple in game.active_pimples():
 		if pimple.kind == Pimple.Kind.BOSS:
 			boss = pimple
+	boss.set_thumbs([Pimple.Thumb.RIGHT])
 	var first := character.next_twitch_in()
 	_check(first >= 8.0 - FRAME and first <= 12.0, "first twitch after 8 to 12 s (%.2f)" % first)
+	boss.global_position = boss.global_position.round()
 	var rest := boss.global_position
-	# Run until the twitch starts and press the boss shortly before it.
+	# Run until the twitch starts and grip the boss shortly before it.
 	while character.next_twitch_in() > 0.3:
 		game.advance(FRAME)
 	_check_eq(character.twitch_offset, Vector2.ZERO, "no offset before the twitch")
-	game.handle_touch(0, true, rest)
-	_check_eq(boss.state, Pimple.State.PRESSING, "boss pressed before the twitch")
+	_grip(game, boss)
+	_thumbs_to(game, boss, 0, 20)
+	_check(game.gripped() == boss, "boss gripped before the twitch")
 	var max_offset := 0.0
 	var twitch_time := 0.0
 	var moved_with := true
+	var travel_kept := true
 	for i in int(1.0 / FRAME):
 		game.advance(FRAME)
 		if character.is_twitching():
@@ -476,14 +653,25 @@ func _test_back_twitch() -> void:
 		max_offset = maxf(max_offset, absf(character.twitch_offset.x))
 		var shift := boss.global_position - rest
 		moved_with = moved_with and shift.is_equal_approx(character.twitch_offset)
+		travel_kept = travel_kept and game.thumb_travel() == Vector2(0, 20)
 	_check(absf(max_offset - back.twitch_distance) < 1.0, "twitch moves 40 px (%.1f)" % max_offset)
 	_check(absf(twitch_time - back.twitch_duration) <= FRAME * 1.5, "twitch lasts 0.6 s")
 	_check(moved_with, "pimples move with the twitch")
+	_check(travel_kept, "the twitch is no thumb travel")
+	_check_eq(boss.mistakes, 0, "no mistake from the twitch")
+	_check_eq(boss.steps_done, 0, "no step from the twitch")
 	_check_eq(character.twitch_offset, Vector2.ZERO, "back in place after the twitch")
-	_check_eq(boss.state, Pimple.State.PRESSING, "press continues through the twitch")
-	boss.pressure = 0.7
-	game.handle_touch(0, false, rest + Vector2(30, 0))
-	_check_eq(boss.hits_done, 1, "press through the twitch is judged normally")
+	_check(game.gripped() == boss, "grip holds through the twitch")
+	# A shake (Aua) does not count either.
+	character.shake(40.0)
+	for i in 10:
+		game.advance(FRAME)
+		travel_kept = travel_kept and game.thumb_travel() == Vector2(0, 20)
+	_check(travel_kept, "a shake is no thumb travel")
+	_thumbs_to(game, boss, 0, 66)
+	game.advance(HOLD)
+	_check_eq(boss.steps_done, 1, "the step after the twitch counts normally")
+	_lift(game, boss)
 	var next := character.next_twitch_in()
 	_check(next >= 8.0 - FRAME and next <= 12.0, "next twitch after 8 to 12 s (%.2f)" % next)
 	game.free()
@@ -500,7 +688,7 @@ func _test_back_twitch() -> void:
 
 func _test_chest_in_game() -> void:
 	var chest: LevelData = GameState.levels[2]
-	var game := await _new_game(ONLY_NORMAL, chest)
+	var game := await _new_game(QUIET, chest)
 	var pimple := game.spawn_pimple()
 	pimple.set_stage(Pimple.State.OVERRIPE)
 	pimple.advance(_balancing.overripe_time * 0.75 - 0.05)
@@ -511,6 +699,6 @@ func _test_chest_in_game() -> void:
 
 
 func _test_sound_manager_silent() -> void:
-	for sound_name in ["pop", "ouch_small", "ouch_big", "fail", "win", "unknown"]:
+	for sound_name in ["pop", "ouch_small", "ouch_big", "fail", "win", "scream", "unknown"]:
 		_check(not SoundManager.has_sound(sound_name), "no file for %s" % sound_name)
 		SoundManager.play(sound_name)

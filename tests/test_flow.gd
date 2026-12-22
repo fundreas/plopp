@@ -6,7 +6,11 @@ func run_tests() -> void:
 	_test_save_round_trip()
 	_test_save_broken_files()
 	_test_unlocking()
-	await _test_routed_press()
+	await _test_routed_one_finger()
+	await _test_routed_squeeze()
+	await _test_routed_pull()
+	await _test_routed_sore_spot()
+	await _test_routed_mouse()
 	await _test_routed_swipe()
 	await _test_flow()
 
@@ -94,22 +98,136 @@ func _test_unlocking() -> void:
 	reset_save()
 
 
-func _test_routed_press() -> void:
-	var game := await _new_game(ONLY_NORMAL)
+## A game without pimples of its own; the tests spawn them.
+func _quiet_game() -> Game:
+	return await _new_game(QUIET)
+
+
+## One finger on a pimple presses nothing, also not through the mouse event Godot
+## makes up from the touch for the buttons.
+func _test_routed_one_finger() -> void:
+	var game := await _quiet_game()
 	var pimple := game.spawn_pimple()
 	pimple.set_stage(Pimple.State.RIPE)
+	GameState.uses_mouse = true
+	await _send_touch(0, true, pimple.global_position)
+	_check_eq(pimple.state, Pimple.State.RIPE, "routed: one finger presses nothing")
+	_check(not game.is_holding(), "routed: the emulated mouse does not hold it")
+	_check(not GameState.uses_mouse, "a touch counts as touch, not as mouse")
+	await _send_touch(0, false, pimple.global_position)
+	_check_eq([game.aua, game.score], [0.0, 0], "routed: one finger costs nothing")
+	game.free()
+
+
+## Two real thumbs (two touch indices) work a squeeze pimple: left step, back, both.
+func _test_routed_squeeze() -> void:
+	var game := await _quiet_game()
+	var pimple := game.spawn_pimple()
+	pimple.set_stage(Pimple.State.RIPE)
+	pimple.set_thumbs([Pimple.Thumb.LEFT])
+	var pos := pimple.global_position.round()
+	pimple.global_position = pos
+	var left := pos - Vector2(150, 0)
+	var right := pos + Vector2(150, 0)
+	await _send_touch(0, true, left)
+	await _send_touch(1, true, right)
+	_check(game.gripped() == pimple, "routed: two thumbs grip the pimple")
+	_check(_bar(game).visible, "routed: the bar shows")
+	for step in [20.0, 40.0, 62.0]:
+		await _send_drag(0, left + Vector2(step, 0), Vector2(20, 0))
+	_check(absf(game.thumb_travel().x - 62.0) < 0.01, "routed: left travel 62")
+	game.advance(HOLD)
+	_check_eq(pimple.steps_done, 1, "routed: left step done")
+	await _send_drag(0, left, Vector2(-62, 0))
+	_check_eq(pimple.phase, Pimple.Phase.STEP, "routed: back to rest")
+	for step in [30.0, 62.0]:
+		await _send_drag(0, left + Vector2(step, 0), Vector2(30, 0))
+		await _send_drag(1, right - Vector2(step, 0), Vector2(-30, 0))
+	game.advance(HOLD)
+	_check_eq(pimple.state, Pimple.State.POPPED, "routed: both thumbs pop it")
+	_check_eq(game.score, 100, "routed squeeze scores 100")
+	await _send_touch(1, false, right)
+	await _send_touch(0, false, left)
+	_check(not _bar(game).visible, "routed: bar gone")
+	game.free()
+
+
+## A pull pimple with other touch indices, thumbs on a slight slant.
+func _test_routed_pull() -> void:
+	var game := await _quiet_game()
+	var pimple := game.spawn_pimple(Pimple.Kind.PULL)
+	pimple.set_stage(Pimple.State.RIPE)
+	pimple.set_thumbs([Pimple.Thumb.RIGHT])
+	var pos := pimple.global_position.round()
+	pimple.global_position = pos
+	var left := pos + Vector2(-80, 20)
+	var right := pos + Vector2(80, -20)
+	await _send_touch(5, true, right)
+	await _send_touch(3, true, left)
+	_check(game.gripped() == pimple, "routed: pull pimple gripped")
+	var out := pos.direction_to(right)
+	for step in [30.0, 60.0]:
+		await _send_drag(5, right + out * step, out * 30.0)
+	_check(absf(game.thumb_travel().y - 60.0) < 0.01, "routed: right pulled out 60")
+	game.advance(HOLD)
+	_check_eq(pimple.steps_done, 1, "routed: right step done")
+	await _send_drag(5, right, -out * 60.0)
+	var out_left := pos.direction_to(left)
+	await _send_drag(3, left + out_left * 60.0, out_left * 60.0)
+	await _send_drag(5, right + out * 60.0, out * 60.0)
+	game.advance(HOLD)
+	_check_eq(pimple.state, Pimple.State.POPPED, "routed: pulled out")
+	_check_eq(game.score, 100, "routed pull scores 100")
+	await _send_touch(3, false, left)
+	await _send_touch(5, false, right)
+	game.free()
+
+
+## A real finger going down on a sore spot.
+func _test_routed_sore_spot() -> void:
+	var game := await _quiet_game()
+	var spot := game.spawn_pimple()
+	spot.set_stage(Pimple.State.OVERRIPE)
+	spot.advance(_balancing.overripe_time + 0.1)
+	game.score = 300
+	await _send_touch(2, true, spot.global_position + Vector2(10, 10))
+	_check_eq(game.score, 200, "routed: sore spot costs 100")
+	_check(_effect_texts(game).has("AUAAA!"), "routed: AUAAA!")
+	var character: Character = game.get_node("%Character")
+	_check_eq(character.shown_mood(), Character.Mood.CRY, "routed: he cries")
+	await _send_drag(2, spot.global_position, Vector2(-10, -10))
+	await _send_touch(2, false, spot.global_position)
+	_check_eq(game.score, 200, "routed: once per touch")
+	game.free()
+
+
+## The real mouse: a click on a pimple only says "two thumbs"; it swipes blackheads.
+func _test_routed_mouse() -> void:
+	var game := await _quiet_game()
+	GameState.uses_mouse = false
+	var pimple := game.spawn_pimple(Pimple.Kind.DEEP)
+	pimple.set_stage(Pimple.State.RIPE)
 	var pos := pimple.global_position
-	await _send_touch(0, true, pos)
-	_check_eq(pimple.state, Pimple.State.PRESSING, "routed touch presses the pimple")
-	pimple.pressure = 0.7
-	await _send_touch(0, false, pos)
-	_check_eq(pimple.state, Pimple.State.POPPED, "routed release pops it")
-	_check_eq(game.score, 100, "routed press scores")
+	await _send_mouse(true, pos)
+	_check(GameState.uses_mouse, "a real click counts as mouse")
+	_check_eq(pimple.state, Pimple.State.RIPE, "routed mouse presses nothing")
+	_check(_effect_texts(game).has("Zwei Daumen am Handy!"), "routed mouse: hint")
+	await _send_mouse(false, pos)
+	_check_eq([game.aua, game.score], [0.0, 0], "routed mouse: no penalty")
+
+	var blackhead := game.spawn_pimple(Pimple.Kind.BLACKHEAD)
+	pos = blackhead.global_position
+	await _send_mouse(true, pos)
+	for step in [30.0, 60.0, 95.0]:
+		await _send_mouse_motion(pos + Vector2(step, 0), Vector2(30, 0))
+	_check_eq(blackhead.state, Pimple.State.POPPED, "routed mouse swipes a blackhead")
+	await _send_mouse(false, pos + Vector2(95, 0))
+	GameState.uses_mouse = false
 	game.free()
 
 
 func _test_routed_swipe() -> void:
-	var game := await _new_game(ONLY_NORMAL)
+	var game := await _quiet_game()
 	var pimple := game.spawn_pimple(Pimple.Kind.BLACKHEAD)
 	var pos := pimple.global_position
 	await _send_touch(0, true, pos)
@@ -122,7 +240,8 @@ func _test_routed_swipe() -> void:
 	game.free()
 
 
-## Menu, level select and result buttons are pressed with real touch events.
+## Menu, level select and result buttons are pressed with real touch events, some
+## with real mouse clicks (both have to work).
 func _test_flow() -> void:
 	reset_save()
 	get_tree().change_scene_to_file(GameState.MENU_SCENE)
@@ -143,7 +262,7 @@ func _test_flow() -> void:
 	_check_eq(_scene_node("%Title").text, "Das war nix!", "result title with 0 stars")
 	_check(not _scene_node("%NextButton").visible, "no Weiter while Rücken is locked")
 
-	await _tap_button("%AgainButton")
+	await _click_button("%AgainButton")
 	_check(await _wait_for_scene("Game"), "Nochmal opens a new game")
 	var game := get_tree().current_scene as Game
 	_check_eq(game.score, 0, "new game starts at 0 points")
@@ -163,13 +282,13 @@ func _test_flow() -> void:
 	_check_eq(_scene_node("%Title").text, "Er ist geflüchtet!", "fled title")
 	_check(not _scene_node("%NextButton").visible, "no Weiter while Brust is locked")
 
-	await _tap_button("%MenuButton")
+	await _click_button("%MenuButton")
 	_check(await _wait_for_scene("LevelSelect"), "Menü returns to the level select")
 	var face_button: LevelButton = _scene_node("%LevelButtons/Level_face")
 	_check_eq(face_button.get_node("%Stars").filled, 1, "level select shows the best stars")
 	_check_eq(face_button.get_node("%BestLabel").text, "Bestwert %d" % one_star, "best score shown")
 	_check(not _scene_node("%LevelButtons/Level_back").disabled, "Rücken open now")
 	_check(_scene_node("%LevelButtons/Level_chest").disabled, "Brust still locked")
-	await _tap_button("%BackButton")
+	await _click_button("%BackButton")
 	_check(await _wait_for_scene("MainMenu"), "Zurück returns to the menu")
 	reset_save()

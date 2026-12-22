@@ -19,6 +19,20 @@ var current_level: LevelData = levels[0]
 var last_score: int = 0
 var last_stars: int = 0
 var last_end_reason: Game.EndReason = Game.EndReason.DONE
+## True when the last press came from a real mouse, false after a touch. Picks the
+## hints: a mouse player can only swipe blackheads, everything else needs two thumbs.
+var uses_mouse: bool = false
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch and event.pressed:
+		uses_mouse = false
+	elif (
+		event is InputEventMouseButton
+		and event.pressed
+		and event.device != InputEvent.DEVICE_ID_EMULATION
+	):
+		uses_mouse = true
 
 
 ## The first level is always open; every other one once the one before has a star.

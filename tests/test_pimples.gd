@@ -1,99 +1,367 @@
 extends "res://tests/test_base.gd"
-## Rules of a single pimple: judging, ripening, the types, the pressure ring.
+## Rules of a single pimple: step sequences, the thumb steps (dwell, rest, both
+## thumbs), mistakes, crushing, ripening, the types, sore spots and marks. The
+## pimple is driven directly (begin_press, set_travel, advance).
+
+const LEFT := Pimple.Thumb.LEFT
+const RIGHT := Pimple.Thumb.RIGHT
+const BOTH := Pimple.Thumb.BOTH
+const SQUEEZE := Balancing.Motion.SQUEEZE
+const PULL := Balancing.Motion.PULL
 
 
 func run_tests() -> void:
-	_test_judge_edges()
-	_test_release_edges()
-	_test_auto_trigger()
-	_test_unripe_never_pops()
-	_test_ripening_pauses_while_pressing()
+	_test_step_sequences()
+	_test_dwell()
+	_test_green_edges()
+	_test_return_to_rest()
+	_test_both_thumbs()
+	_test_wrong_thumb()
+	_test_repeat_after_mistake()
+	_test_crush()
+	_test_boss_never_crushed()
+	_test_lifting_keeps_progress()
+	_test_unripe()
+	_test_clean_and_messy()
+	_test_ripening()
 	_test_combo_multiplier()
-	_test_ring_rotation()
 	_test_blackhead_rules()
-	_test_deep_rules()
-	_test_boss_rules()
 	_test_ripen_factor()
+	_test_sore_spots()
+	_test_spots_fade()
+	await _test_look_values()
 
 
-func _test_judge_edges() -> void:
-	var outcome := Balancing.Outcome
-	_check_eq(_balancing.judge(0.59), outcome.TOO_WEAK, "judge 0.59")
-	_check_eq(_balancing.judge(0.60), outcome.PERFECT, "judge 0.60")
-	_check_eq(_balancing.judge(0.85), outcome.PERFECT, "judge 0.85")
-	_check_eq(_balancing.judge(0.86), outcome.TOO_HARD, "judge 0.86")
-	_check_eq(_balancing.judge(1.0), outcome.TOO_HARD, "judge 1.0")
-
-
-func _test_release_edges() -> void:
-	var ripe := Pimple.State.RIPE
-	_check_eq(_release(ripe, 0.59), "failed TOO_WEAK", "ripe released at 0.59")
-	_check_eq(_release(ripe, 0.60), "popped PERFECT", "ripe released at 0.60")
-	_check_eq(_release(ripe, 0.85), "popped PERFECT", "ripe released at 0.85")
-	_check_eq(_release(ripe, 0.86), "popped TOO_HARD", "ripe released at 0.86")
-	var overripe := Pimple.State.OVERRIPE
-	_check_eq(_release(overripe, 0.59), "failed TOO_WEAK", "overripe released at 0.59")
-	_check_eq(_release(overripe, 0.70), "popped PERFECT", "overripe released at 0.70")
-	_check_eq(_release(overripe, 0.86), "popped TOO_HARD", "overripe released at 0.86")
-
-	var pimple := _new_pimple(ripe)
+## A ripe pimple of `kind`, pressed, with the given thumbs for its steps.
+func _pressed_pimple(
+	kind: Pimple.Kind = Pimple.Kind.SQUEEZE, thumbs: Array[Pimple.Thumb] = [], steps: int = 2
+) -> Pimple:
+	var pimple := _new_pimple(Pimple.State.RIPE, kind, steps)
+	pimple.set_thumbs(thumbs)
 	pimple.begin_press()
-	pimple.pressure = 0.3
-	pimple.release()
-	_check_eq(pimple.state, ripe, "too weak: pimple stays ripe")
+	return pimple
+
+
+func _test_step_sequences() -> void:
+	var rng := RandomNumberGenerator.new()
+	var cases := [
+		[Pimple.Kind.SQUEEZE, 2, [SQUEEZE, SQUEEZE]],
+		[Pimple.Kind.SQUEEZE, 3, [SQUEEZE, SQUEEZE, SQUEEZE]],
+		[Pimple.Kind.PULL, 2, [PULL, PULL]],
+		[Pimple.Kind.PULL, 3, [PULL, PULL, PULL]],
+		[Pimple.Kind.DEEP, 3, [SQUEEZE, SQUEEZE, PULL, PULL]],
+		[Pimple.Kind.BOSS, 2, [SQUEEZE, SQUEEZE, SQUEEZE, PULL, PULL, PULL]],
+	]
+	for case in cases:
+		var name: String = Pimple.Kind.keys()[case[0]]
+		var seen := {}
+		for seed_value in 40:
+			rng.seed = seed_value
+			var pimple: Pimple = load(PIMPLE_SCENE).instantiate()
+			pimple.setup(_balancing, rng, case[0], 1.0, case[1])
+			if seed_value == 0:
+				var motions: Array = []
+				motions.assign(pimple.step_motions)
+				_check_eq(motions, case[2], "%s with %d: motions" % [name, case[1]])
+			_check_eq(pimple.steps_total(), case[2].size(), "%s: length" % name)
+			_check_eq(pimple.step_thumbs.back(), BOTH, "%s: last step both thumbs" % name)
+			for i in pimple.steps_total() - 1:
+				_check(pimple.step_thumbs[i] != BOTH, "%s: step %d one thumb" % [name, i + 1])
+				seen[pimple.step_thumbs[i]] = true
+			pimple.free()
+		_check(seen.has(LEFT) and seen.has(RIGHT), "%s: left and right both rolled" % name)
+	# The level gives squeeze and pull pimples their length.
+	var expected := {"face": 2, "back": 3, "chest": 3}
+	for level in GameState.levels:
+		_check_eq(level.steps_per_pimple, expected.get(level.id, 0), "%s: steps" % level.id)
+	var blackhead := _new_pimple(Pimple.State.RIPE, Pimple.Kind.BLACKHEAD)
+	_check_eq(blackhead.steps_total(), 0, "a blackhead has no steps")
+	blackhead.free()
+
+
+func _test_dwell() -> void:
+	var pimple := _pressed_pimple(Pimple.Kind.SQUEEZE, [LEFT])
+	var events := _record(pimple)
+	_check_eq(_balancing.step_dwell_time, 0.12, "dwell time 0.12 s")
+	pimple.set_travel(60.0, 0.0)
+	pimple.advance(0.11)
+	_check_eq(events, [], "in green for 0.11 s: not yet")
+	pimple.set_travel(30.0, 0.0)
+	pimple.advance(0.05)
+	pimple.set_travel(60.0, 0.0)
+	pimple.advance(0.11)
+	_check_eq(events, [], "leaving green resets the dwell")
+	pimple.advance(0.02)
+	_check_eq(events, ["step 1"], "0.13 s in green: step done")
+	_check_eq(pimple.steps_done, 1, "one step done")
+	_check_eq(pimple.phase, Pimple.Phase.RETURN, "after a step: back to rest first")
+	pimple.free()
+
+	# Time alone does nothing: a marker below green never finishes a step.
+	pimple = _pressed_pimple(Pimple.Kind.SQUEEZE, [RIGHT])
+	events = _record(pimple)
+	pimple.set_travel(0.0, 44.0)
+	pimple.advance(5.0)
+	_check_eq(events, [], "below green for 5 s: nothing")
 	pimple.free()
 
 
-func _test_auto_trigger() -> void:
-	for stage: Pimple.State in [Pimple.State.RIPE, Pimple.State.OVERRIPE]:
-		var pimple := _new_pimple(stage)
+func _test_green_edges() -> void:
+	_check_eq([_balancing.green_min, _balancing.green_max], [45.0, 85.0], "green 45 to 85 px")
+	_check_eq(
+		[_balancing.boss_green_min, _balancing.boss_green_max], [55.0, 80.0], "boss green 55 to 80"
+	)
+	var cases := [
+		[Pimple.Kind.SQUEEZE, 44.9, ""],
+		[Pimple.Kind.SQUEEZE, 45.0, "step 1"],
+		[Pimple.Kind.SQUEEZE, 84.9, "step 1"],
+		[Pimple.Kind.SQUEEZE, 85.0, "failed TOO_HARD"],
+		[Pimple.Kind.PULL, 45.0, "step 1"],
+		[Pimple.Kind.PULL, 85.0, "failed TOO_HARD"],
+		[Pimple.Kind.BOSS, 54.9, ""],
+		[Pimple.Kind.BOSS, 55.0, "step 1"],
+		[Pimple.Kind.BOSS, 79.9, "step 1"],
+		[Pimple.Kind.BOSS, 80.0, "failed TOO_HARD"],
+	]
+	for case in cases:
+		var pimple := _pressed_pimple(case[0], [LEFT])
 		var events := _record(pimple)
-		pimple.begin_press()
-		var held := 0.0
-		var triggered_at := -1.0
-		while held < 3.0 and triggered_at < 0.0:
-			pimple.advance(FRAME)
-			held += FRAME
-			if not events.is_empty():
-				triggered_at = held
-		var name: String = Pimple.State.keys()[stage]
-		_check_eq(events, ["popped TOO_HARD"], "%s auto-trigger result" % name)
-		_check(
-			absf(triggered_at - _balancing.pressure_fill_time) <= FRAME * 1.5,
-			"%s auto-trigger at pressure 1.0 (after %.3f s)" % [name, triggered_at]
-		)
+		pimple.set_travel(case[1], 0.0)
+		pimple.advance(HOLD)
+		var name: String = Pimple.Kind.keys()[case[0]]
+		_check_eq(", ".join(events), case[2], "%s at %.1f px" % [name, case[1]])
 		pimple.free()
-
-
-func _test_unripe_never_pops() -> void:
-	var unripe := Pimple.State.UNRIPE
-	for pressure in [0.0, 0.3, 0.59, 0.60, 0.7, 0.85, 0.86, 0.99]:
-		_check_eq(_release(unripe, pressure), "failed UNRIPE", "unripe released at %s" % pressure)
-	var pimple := _new_pimple(unripe)
+	# Red counts at once, without dwelling: passing through green into red is too hard.
+	var pimple := _pressed_pimple(Pimple.Kind.SQUEEZE, [LEFT])
 	var events := _record(pimple)
-	pimple.begin_press()
-	for i in 200:
-		pimple.advance(FRAME)
-	_check_eq(events, ["failed UNRIPE"], "unripe auto-trigger at 1.0 does not pop")
-	_check_eq(pimple.state, unripe, "unripe pimple stays unripe after release")
+	pimple.set_travel(60.0, 0.0)
+	pimple.set_travel(90.0, 0.0)
+	_check_eq(events, ["failed TOO_HARD"], "red at once, no dwell needed")
+	_check_eq(pimple.mistakes, 1, "one mistake")
 	pimple.free()
 
 
-func _test_ripening_pauses_while_pressing() -> void:
-	var pimple := _new_pimple(Pimple.State.OVERRIPE)
+func _test_return_to_rest() -> void:
+	var pimple := _pressed_pimple(Pimple.Kind.SQUEEZE, [LEFT, RIGHT], 3)
 	var events := _record(pimple)
-	pimple.begin_press()
-	pimple.advance(1.4)
-	pimple.pressure = 0.3
+	pimple.set_travel(60.0, 0.0)
+	pimple.advance(HOLD)
+	_check_eq(pimple.phase, Pimple.Phase.RETURN, "step done: return")
+	# While returning nothing counts: no red, no wrong thumb, no new step.
+	pimple.set_travel(100.0, 60.0)
+	pimple.advance(1.0)
+	_check_eq(events, ["step 1"], "return: no mistakes, no step")
+	pimple.set_travel(15.0, 0.0)
+	_check_eq(pimple.phase, Pimple.Phase.RETURN, "15 px is not back yet")
+	pimple.set_travel(14.9, -14.9)
+	_check_eq(pimple.phase, Pimple.Phase.STEP, "both under 15 px: next step")
+	_check_eq(pimple.current_thumb(), RIGHT, "the next step is due")
+	pimple.set_travel(0.0, 60.0)
+	pimple.advance(HOLD)
+	_check_eq(events, ["step 1", "step 2"], "second step done")
+	# One thumb back is not enough.
+	pimple.set_travel(0.0, 40.0)
+	_check_eq(pimple.phase, Pimple.Phase.RETURN, "one thumb still out: return")
+	pimple.set_travel(0.0, 0.0)
+	_check_eq(pimple.phase, Pimple.Phase.STEP, "both back")
+	pimple.free()
+
+
+func _test_both_thumbs() -> void:
+	var pimple := _pressed_pimple(Pimple.Kind.PULL, [LEFT])
+	var events := _record(pimple)
+	_pimple_step(pimple)
+	_check_eq(pimple.current_thumb(), BOTH, "last step: both")
+	pimple.set_travel(60.0, 20.0)
+	pimple.advance(0.5)
+	_check_eq(events, ["step 1"], "only the left one in green: nothing")
+	pimple.set_travel(20.0, 60.0)
+	pimple.advance(0.5)
+	_check_eq(events, ["step 1"], "only the right one in green: nothing")
+	pimple.set_travel(60.0, 60.0)
+	pimple.advance(0.1)
+	pimple.set_travel(60.0, 40.0)
+	pimple.advance(0.1)
+	pimple.set_travel(60.0, 60.0)
+	pimple.advance(0.1)
+	_check_eq(events, ["step 1"], "both in green, but not together for 0.12 s")
+	pimple.advance(0.03)
+	_check_eq(events, ["step 1", "popped clean"], "both in green together: pop")
+	pimple.free()
+
+	# Both thumbs move: no "wrong thumb" on a both step, but either one can go red.
+	pimple = _pressed_pimple(Pimple.Kind.SQUEEZE, [])
+	pimple.steps_done = 1
+	events = _record(pimple)
+	pimple.set_travel(70.0, 85.0)
+	_check_eq(events, ["failed TOO_HARD"], "both step: right thumb in red")
+	pimple.free()
+
+
+func _test_wrong_thumb() -> void:
+	_check_eq(_balancing.still_travel, 30.0, "hold still: under 30 px")
+	var cases := [[29.9, ""], [30.0, "failed WRONG_THUMB"], [-30.0, "failed WRONG_THUMB"]]
+	for case in cases:
+		var pimple := _pressed_pimple(Pimple.Kind.SQUEEZE, [LEFT])
+		var events := _record(pimple)
+		pimple.set_travel(0.0, case[0])
+		_check_eq(", ".join(events), case[1], "left step, right thumb at %.1f" % case[0])
+		pimple.free()
+		pimple = _pressed_pimple(Pimple.Kind.PULL, [RIGHT])
+		events = _record(pimple)
+		pimple.set_travel(case[0], 0.0)
+		_check_eq(", ".join(events), case[1], "right step, left thumb at %.1f" % case[0])
+		pimple.free()
+	var pimple := _pressed_pimple(Pimple.Kind.PULL, [RIGHT])
+	var events := _record(pimple)
+	pimple.set_travel(35.0, 50.0)
+	_check_eq(events, ["failed WRONG_THUMB"], "right step, left thumb moved")
+	_check_eq(pimple.phase, Pimple.Phase.RETURN, "after a mistake: back to rest")
+	pimple.free()
+
+
+func _test_repeat_after_mistake() -> void:
+	var pimple := _pressed_pimple(Pimple.Kind.SQUEEZE, [LEFT, RIGHT], 3)
+	var events := _record(pimple)
+	_pimple_step(pimple)
+	pimple.set_travel(90.0, 0.0)
+	_check_eq(pimple.steps_done, 1, "a mistake keeps the steps done")
+	_check_eq(pimple.current_thumb(), RIGHT, "the same step is due again")
+	pimple.set_travel(0.0, 60.0)
+	pimple.advance(HOLD)
+	_check_eq(pimple.steps_done, 1, "no step before going back to rest")
+	pimple.set_travel(0.0, 0.0)
+	_pimple_step(pimple)
+	_pimple_step(pimple)
+	_check_eq(events, ["step 1", "failed WRONG_THUMB", "step 2", "popped messy"], "repeat")
+	pimple.free()
+
+
+func _test_crush() -> void:
+	_check_eq(_balancing.mistakes_to_crush, 3, "the third mistake crushes")
+	var pimple := _pressed_pimple(Pimple.Kind.SQUEEZE, [LEFT])
+	var events := _record(pimple)
+	_pimple_step(pimple)
+	for i in 2:
+		pimple.set_travel(90.0, 90.0)
+		pimple.set_travel(0.0, 0.0)
+	_check_eq(pimple.state, Pimple.State.PRESSING, "two mistakes: still there")
+	pimple.set_travel(0.0, 31.0)
+	_check_eq(pimple.state, Pimple.State.PRESSING, "a wrong thumb on a both step is no mistake")
+	pimple.set_travel(86.0, 0.0)
+	_check_eq(events, ["step 1", "failed TOO_HARD", "failed TOO_HARD", "crushed"], "third: crushed")
+	_check_eq(pimple.state, Pimple.State.CRUSHED, "state CRUSHED")
+	_check(pimple.is_resolved(), "crushed counts as resolved")
+	_check(pimple.is_sore(), "crushed leaves a sore spot")
+	_check(not pimple.is_pressable(), "crushed is not pressable")
+	pimple.free()
+
+	# Wrong thumbs count the same.
+	pimple = _pressed_pimple(Pimple.Kind.DEEP, [LEFT, LEFT, LEFT])
+	events = _record(pimple)
+	for i in 3:
+		pimple.set_travel(0.0, 40.0)
+		pimple.set_travel(0.0, 0.0)
+	_check_eq(events, ["failed WRONG_THUMB", "failed WRONG_THUMB", "crushed"], "deep crushed")
+	pimple.free()
+
+
+func _test_boss_never_crushed() -> void:
+	var pimple := _pressed_pimple(Pimple.Kind.BOSS, [LEFT, RIGHT, LEFT, RIGHT, LEFT])
+	var events := _record(pimple)
+	for i in 6:
+		pimple.set_travel(81.0, 0.0)
+		pimple.set_travel(0.0, 0.0)
+	_check_eq(events.count("failed TOO_HARD"), 6, "boss: six mistakes, six times Aua")
+	_check(not events.has("crushed"), "the boss is never crushed")
+	_check_eq(pimple.state, Pimple.State.PRESSING, "boss still in work")
+	for i in pimple.steps_total():
+		_pimple_step(pimple)
+	_check_eq(events.back(), "popped messy", "boss popped after mistakes: messy")
+	pimple.free()
+
+
+func _test_lifting_keeps_progress() -> void:
+	var pimple := _pressed_pimple(Pimple.Kind.SQUEEZE, [LEFT, RIGHT], 3)
+	var events := _record(pimple)
+	_pimple_step(pimple)
+	pimple.set_travel(0.0, 50.0)
+	pimple.advance(0.05)
+	pimple.set_travel(90.0, 50.0)
 	pimple.release()
-	pimple.advance(_balancing.overripe_time - 0.1)
-	_check_eq(pimple.state, Pimple.State.OVERRIPE, "overripe timer paused while pressing")
-	pimple.advance(0.2)
-	_check_eq(pimple.state, Pimple.State.BURST, "overripe bursts after its time")
-	_check_eq(events, ["failed TOO_WEAK", "burst"], "overripe signals")
+	_check_eq(pimple.state, Pimple.State.RIPE, "lifted: back to ripe")
+	_check_eq([pimple.steps_done, pimple.mistakes], [1, 1], "lifted: steps and mistakes kept")
+	pimple.advance(1.0)
+	_check_eq(pimple.state, Pimple.State.RIPE, "it ripens on after lifting")
+	pimple.begin_press()
+	_check_eq(pimple.phase, Pimple.Phase.STEP, "gripped again: the step is due at once")
+	_check_eq([pimple.travel_left, pimple.travel_right], [0.0, 0.0], "gripped again: at rest")
+	_check_eq(pimple.current_thumb(), RIGHT, "gripped again: the same step")
+	_pimple_step(pimple)
+	_pimple_step(pimple)
+	_check_eq(events, ["step 1", "failed WRONG_THUMB", "step 2", "popped messy"], "finished later")
 	pimple.free()
 
-	pimple = _new_pimple(Pimple.State.UNRIPE)
+	# Ripening pauses while the thumbs hold it.
+	pimple = _new_pimple(Pimple.State.OVERRIPE)
+	events = _record(pimple)
+	pimple.begin_press()
+	pimple.advance(_balancing.overripe_time + 1.0)
+	_check_eq(pimple.state, Pimple.State.PRESSING, "no burst while held")
+	pimple.cancel_press()
+	pimple.advance(_balancing.overripe_time - 0.1)
+	_check_eq(pimple.state, Pimple.State.OVERRIPE, "overripe timer paused while held")
+	pimple.advance(0.2)
+	_check_eq(events, ["burst"], "bursts after its time")
+	pimple.free()
+
+
+func _test_unripe() -> void:
+	var pimple := _new_pimple(Pimple.State.UNRIPE)
+	pimple.set_thumbs([LEFT])
+	var events := _record(pimple)
+	pimple.begin_press()
+	_pimple_step(pimple)
+	_check_eq(events, ["failed UNRIPE"], "unripe: the first step hurts")
+	_check_eq(pimple.steps_done, 0, "unripe: no progress")
+	_check_eq(pimple.mistakes, 0, "unripe: not a mistake")
+	_check_eq(pimple.phase, Pimple.Phase.STEP, "unripe: back at rest, step due again")
+	_pimple_step(pimple)
+	_check_eq(events, ["failed UNRIPE", "failed UNRIPE"], "unripe: every step hurts")
+	pimple.cancel_press()
+	_check_eq(pimple.state, Pimple.State.UNRIPE, "still unripe")
+	pimple.set_stage(Pimple.State.RIPE)
+	pimple.begin_press()
+	_pimple_step(pimple)
+	_pimple_step(pimple)
+	_check_eq(events.slice(2), ["step 1", "popped clean"], "ripe later: works normally")
+	pimple.free()
+
+
+func _test_clean_and_messy() -> void:
+	for kind: Pimple.Kind in [Pimple.Kind.SQUEEZE, Pimple.Kind.PULL, Pimple.Kind.DEEP]:
+		var pimple := _pressed_pimple(kind)
+		var events := _record(pimple)
+		for i in pimple.steps_total():
+			_pimple_step(pimple)
+		var name: String = Pimple.Kind.keys()[kind]
+		_check_eq(events.back(), "popped clean", "%s: clean pop" % name)
+		_check_eq(events.size(), pimple.steps_total(), "%s: one signal per step" % name)
+		_check(pimple.pop_clean, "%s: pop_clean" % name)
+		pimple.free()
+	var pimple := _pressed_pimple(Pimple.Kind.PULL, [RIGHT])
+	var events := _record(pimple)
+	pimple.set_travel(0.0, 85.0)
+	pimple.set_travel(0.0, 0.0)
+	_pimple_step(pimple)
+	_pimple_step(pimple)
+	_check_eq(events, ["failed TOO_HARD", "step 1", "popped messy"], "pull: messy pop")
+	_check(not pimple.pop_clean, "pop_clean false after a mistake")
+	pimple.free()
+
+
+func _test_ripening() -> void:
+	var pimple := _new_pimple(Pimple.State.UNRIPE)
 	var stages: Array[Pimple.State] = [pimple.state]
 	for i in int(30.0 / FRAME):
 		pimple.advance(FRAME)
@@ -104,6 +372,23 @@ func _test_ripening_pauses_while_pressing() -> void:
 	]
 	_check_eq(stages, expected, "pimple ripens through all stages by itself")
 	pimple.free()
+	for kind: Pimple.Kind in [Pimple.Kind.PULL, Pimple.Kind.DEEP]:
+		pimple = _new_pimple(Pimple.State.UNRIPE, kind)
+		pimple.advance(30.0)
+		pimple.advance(30.0)
+		pimple.advance(30.0)
+		_check(
+			pimple.state == Pimple.State.BURST, "%s ripens and bursts" % Pimple.Kind.keys()[kind]
+		)
+		pimple.free()
+	pimple = _new_pimple(Pimple.State.RIPE, Pimple.Kind.BOSS)
+	var events := _record(pimple)
+	for i in int(120.0 / 0.5):
+		pimple.advance(0.5)
+	_check_eq(pimple.state, Pimple.State.RIPE, "boss does not ripen or burst in 120 s")
+	_check_eq(events, [], "boss sends nothing by itself")
+	_check(pimple.touch_radius() > Pimple.TOUCH_RADIUS, "boss has a bigger touch area")
+	pimple.free()
 
 
 func _test_combo_multiplier() -> void:
@@ -113,37 +398,6 @@ func _test_combo_multiplier() -> void:
 		_check(
 			is_equal_approx(got, expected[streak]), "multiplier for streak %d: %s" % [streak, got]
 		)
-
-
-func _test_ring_rotation() -> void:
-	_check(Pimple.RING_RADIUS >= 110.0, "ring radius about 115 px (%s)" % Pimple.RING_RADIUS)
-	var pimple := _new_pimple(Pimple.State.RIPE)
-	var low := _balancing.perfect_min
-	var high := _balancing.perfect_max
-	var top := -PI / 2.0
-	_check(is_equal_approx(pimple.ring_angle((low + high) / 2.0), top), "zone middle on top")
-	_check(pimple.ring_angle(low) < top and pimple.ring_angle(high) > top, "zone around top")
-	pimple.free()
-
-	# The rotation follows the values in use, not fixed numbers.
-	var other: Balancing = _balancing.duplicate()
-	other.perfect_min = 0.3
-	other.perfect_max = 0.5
-	pimple = load(PIMPLE_SCENE).instantiate()
-	pimple.setup(other, _rng)
-	_check(is_equal_approx(pimple.ring_angle(0.4), top), "other balancing: middle 0.4 on top")
-	pimple.free()
-
-	var boss := _new_pimple(Pimple.State.RIPE, Pimple.Kind.BOSS)
-	for phase in _balancing.boss_phases():
-		boss.hits_done = phase
-		var middle := (
-			(_balancing.boss_perfect_min[phase] + _balancing.boss_perfect_max[phase]) / 2.0
-		)
-		_check(
-			is_equal_approx(boss.ring_angle(middle), top), "boss phase %d: middle on top" % phase
-		)
-	boss.free()
 
 
 func _test_blackhead_rules() -> void:
@@ -157,19 +411,20 @@ func _test_blackhead_rules() -> void:
 	_check_eq(events, [], "blackhead sends nothing by itself")
 
 	pimple.begin_press(start)
+	pimple.drag_to(start + Vector2(20, 0))
 	pimple.advance(0.3)
 	pimple.drag_to(start + Vector2(89, 0))
 	_check_eq(pimple.state, Pimple.State.PRESSING, "blackhead: 89 px is not a swipe yet")
 	pimple.advance(0.29)
 	pimple.drag_to(start + Vector2(0, -90))
-	_check_eq(events, ["popped PERFECT"], "blackhead: 90 px within 0.59 s swipes it out")
+	_check_eq(events, ["popped clean"], "blackhead: 90 px within 0.59 s swipes it out")
 	pimple.free()
 
 	pimple = _new_pimple(Pimple.State.RIPE, Pimple.Kind.BLACKHEAD)
 	events = _record(pimple)
 	pimple.begin_press(start)
 	pimple.drag_to(start + Vector2(64, 64))
-	_check_eq(events, ["popped PERFECT"], "blackhead: diagonal swipe of 90.5 px")
+	_check_eq(events, ["popped clean"], "blackhead: diagonal swipe of 90.5 px")
 	pimple.free()
 
 	pimple = _new_pimple(Pimple.State.RIPE, Pimple.Kind.BLACKHEAD)
@@ -179,137 +434,35 @@ func _test_blackhead_rules() -> void:
 	_check_eq(events, ["failed NO_SWIPE"], "blackhead: release without swipe")
 	_check_eq(pimple.state, Pimple.State.RIPE, "blackhead stays after a failed swipe")
 	events.clear()
+	# A finger resting on it (a thumb next to a pimple) does not run the clock.
 	pimple.begin_press(start)
+	pimple.drag_to(start + Vector2(14, 0))
+	pimple.advance(2.0)
+	_check_eq(events, [], "blackhead: resting finger, no fail after 2 s")
+	pimple.drag_to(start + Vector2(15, 0))
 	pimple.advance(0.59)
-	_check_eq(events, [], "blackhead: held 0.59 s is still fine")
+	_check_eq(events, [], "blackhead: moving for 0.59 s is still fine")
 	pimple.advance(0.02)
-	_check_eq(events, ["failed NO_SWIPE"], "blackhead: held past 0.6 s fails")
-	_check_eq(pimple.state, Pimple.State.RIPE, "blackhead stays after holding too long")
+	_check_eq(events, ["failed NO_SWIPE"], "blackhead: too slow after 0.6 s of moving")
 	pimple.drag_to(start + Vector2(200, 0))
 	_check_eq(events, ["failed NO_SWIPE"], "blackhead: late swipe after the fail does nothing")
-	_check_eq(pimple.pressure, 0.0, "blackhead builds no pressure")
+	pimple.cancel_press()
+	pimple.begin_press(start)
+	pimple.cancel_press()
+	_check_eq(events, ["failed NO_SWIPE"], "blackhead: cancel is silent")
 	pimple.free()
 
-	var normal := _new_pimple(Pimple.State.RIPE)
-	events = _record(normal)
-	normal.begin_press(start)
-	normal.drag_to(start + Vector2(200, 0))
-	_check_eq(normal.state, Pimple.State.PRESSING, "a swipe does nothing to a normal pimple")
-	normal.free()
-
-
-func _test_deep_rules() -> void:
-	var deep := Pimple.Kind.DEEP
-	var pimple := _new_pimple(Pimple.State.UNRIPE, deep)
-	var stages: Array[Pimple.State] = [pimple.state]
-	for i in int(30.0 / FRAME):
-		pimple.advance(FRAME)
-		if pimple.state != stages.back():
-			stages.append(pimple.state)
-	var expected: Array[Pimple.State] = [
-		Pimple.State.UNRIPE, Pimple.State.RIPE, Pimple.State.OVERRIPE, Pimple.State.BURST
-	]
-	_check_eq(stages, expected, "deep one ripens and bursts like a normal one")
-	pimple.free()
-
-	_check_eq(_presses(deep, Pimple.State.UNRIPE, [0.7]), ["failed UNRIPE"], "deep unripe")
-	_check_eq(
-		_presses(deep, Pimple.State.RIPE, [0.7, 0.7]),
-		["hit 1", "popped PERFECT"],
-		"deep: two perfect presses pop it"
-	)
-	_check_eq(
-		_presses(deep, Pimple.State.RIPE, [0.7, 0.3, 0.7, 0.7]),
-		["hit 1", "failed TOO_WEAK", "hit 1", "popped PERFECT"],
-		"deep: too weak resets it to two"
-	)
-	_check_eq(_presses(deep, Pimple.State.RIPE, [0.9]), ["popped TOO_HARD"], "deep: too hard pops")
-	_check_eq(
-		_presses(deep, Pimple.State.RIPE, [0.7, 0.9]),
-		["hit 1", "popped TOO_HARD"],
-		"deep: too hard after a hit pops"
-	)
-
-	pimple = _new_pimple(Pimple.State.OVERRIPE, deep)
-	var events := _record(pimple)
-	_press_at(pimple, 0.7)
-	_check_eq(events, ["hit 1"], "deep overripe: first perfect press")
-	_check_eq(pimple.hits_done, 1, "deep: one hit counted")
-	_check_eq(pimple.state, Pimple.State.RIPE, "deep: back to ripe after the first hit")
-	pimple.advance(_balancing.ripe_time_min - 0.1)
-	_check_eq(pimple.state, Pimple.State.RIPE, "deep: ripe timer started again")
-	pimple.advance(_balancing.ripe_time_max - _balancing.ripe_time_min + 0.2)
-	_check_eq(pimple.state, Pimple.State.OVERRIPE, "deep: overripe after the new ripe time")
-	pimple.advance(_balancing.overripe_time + 0.1)
-	_check_eq(events, ["hit 1", "burst"], "deep: bursts after a hit if left alone")
-	pimple.free()
-
-	pimple = _new_pimple(Pimple.State.RIPE, deep)
-	events = _record(pimple)
-	pimple.begin_press()
-	for i in 200:
-		pimple.advance(FRAME)
-	_check_eq(events, ["popped TOO_HARD"], "deep: auto-trigger at 1.0 pops too hard")
-	pimple.free()
-
-
-func _test_boss_rules() -> void:
-	var boss := Pimple.Kind.BOSS
-	var pimple := _new_pimple(Pimple.State.RIPE, boss)
-	var events := _record(pimple)
-	_check_eq(pimple.hits_needed(), 3, "boss has three phases")
-	for i in int(120.0 / 0.5):
-		pimple.advance(0.5)
-	_check_eq(pimple.state, Pimple.State.RIPE, "boss does not ripen or burst in 120 s")
-	_check_eq(events, [], "boss sends nothing by itself")
-	_check(pimple.touch_radius() > Pimple.TOUCH_RADIUS, "boss has a bigger touch area")
-	pimple.free()
-
-	var zones := [[0.60, 0.85], [0.65, 0.83], [0.70, 0.80]]
-	_check_eq(_balancing.boss_phases(), zones.size(), "boss zones for three phases")
-	for phase in zones.size():
-		var low: float = zones[phase][0]
-		var high: float = zones[phase][1]
-		_check_eq(_balancing.boss_perfect_min[phase], low, "boss phase %d from" % (phase + 1))
-		_check_eq(_balancing.boss_perfect_max[phase], high, "boss phase %d to" % (phase + 1))
-		var cases := {
-			low - 0.01: "failed TOO_WEAK",
-			low: "hit",
-			high: "hit",
-			high + 0.01: "failed TOO_HARD",
-		}
-		for pressure: float in cases:
-			pimple = _new_pimple(Pimple.State.RIPE, boss)
-			pimple.hits_done = phase
-			events = _record(pimple)
-			_press_at(pimple, pressure)
-			var got := events[0] if not events.is_empty() else ""
-			var expected: String = cases[pressure]
-			if expected == "hit":
-				expected = "hit %d" % (phase + 1) if phase < 2 else "popped PERFECT"
-			_check_eq(got, expected, "boss phase %d released at %.2f" % [phase + 1, pressure])
-			if expected.begins_with("failed"):
-				_check_eq(pimple.hits_done, phase, "boss: phase stays after a miss")
-				_check_eq(pimple.state, Pimple.State.RIPE, "boss: no pop after a miss")
-			pimple.free()
-
-	_check_eq(
-		_presses(boss, Pimple.State.RIPE, [0.7, 0.75, 0.75]),
-		["hit 1", "hit 2", "popped PERFECT"],
-		"boss: three perfect presses pop it"
-	)
-	_check_eq(
-		_presses(boss, Pimple.State.RIPE, [0.7, 0.9, 0.3, 0.75, 0.75]),
-		["hit 1", "failed TOO_HARD", "failed TOO_WEAK", "hit 2", "popped PERFECT"],
-		"boss: misses keep the phase"
-	)
-	pimple = _new_pimple(Pimple.State.RIPE, boss)
-	events = _record(pimple)
-	pimple.begin_press()
-	for i in 200:
-		pimple.advance(FRAME)
-	_check_eq(events, ["failed TOO_HARD"], "boss: auto-trigger at 1.0 does not pop")
-	pimple.free()
+	var other := _new_pimple(Pimple.State.RIPE)
+	other.begin_press(start)
+	other.drag_to(start + Vector2(200, 0))
+	_check_eq(other.state, Pimple.State.PRESSING, "a swipe does nothing to a squeeze pimple")
+	other.free()
+	var blackhead := _new_pimple(Pimple.State.RIPE, Pimple.Kind.BLACKHEAD)
+	blackhead.begin_press(start)
+	blackhead.set_travel(60.0, 60.0)
+	blackhead.advance(1.0)
+	_check_eq(blackhead.state, Pimple.State.PRESSING, "a blackhead takes no thumb travel")
+	blackhead.free()
 
 
 func _test_ripen_factor() -> void:
@@ -323,12 +476,12 @@ func _test_ripen_factor() -> void:
 		)
 
 
-## Seconds a normal pimple spends unripe, ripe and overripe with `factor`.
+## Seconds a squeeze pimple spends unripe, ripe and overripe with `factor`.
 func _stage_times(factor: float) -> Array[float]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 99
 	var pimple: Pimple = load(PIMPLE_SCENE).instantiate()
-	pimple.setup(_balancing, rng, Pimple.Kind.NORMAL, factor)
+	pimple.setup(_balancing, rng, Pimple.Kind.SQUEEZE, factor)
 	var times: Array[float] = []
 	var time := 0.0
 	var last := pimple.state
@@ -341,3 +494,104 @@ func _stage_times(factor: float) -> Array[float]:
 			last = pimple.state
 	pimple.free()
 	return times
+
+
+func _test_sore_spots() -> void:
+	_check_eq(_balancing.sore_spot_time, 15.0, "sore spots heal after 15 s")
+	var burst := _new_pimple(Pimple.State.OVERRIPE)
+	var events := _record(burst)
+	burst.advance(_balancing.overripe_time + 0.01)
+	_check_eq(events, ["burst"], "burst for the sore spot test")
+	var crushed := _pressed_pimple(Pimple.Kind.SQUEEZE, [LEFT])
+	for i in 3:
+		crushed.set_travel(90.0, 0.0)
+		crushed.set_travel(0.0, 0.0)
+	_check_eq(crushed.state, Pimple.State.CRUSHED, "crushed for the sore spot test")
+	for pimple: Pimple in [burst, crushed]:
+		var name: String = Pimple.State.keys()[pimple.state]
+		_check(pimple.is_sore(), "%s: sore at once" % name)
+		pimple.advance(14.9)
+		_check(pimple.is_sore(), "%s: still sore at 14.9 s" % name)
+		_check(not pimple.is_queued_for_deletion(), "%s: still there at 14.9 s" % name)
+		pimple.advance(0.11)
+		_check(not pimple.is_sore(), "%s: healed after 15 s" % name)
+		_check(pimple.is_queued_for_deletion(), "%s: gone after 15 s" % name)
+		pimple.free()
+	# A messy pop leaves only a harmless spot.
+	var messy := _pressed_pimple(Pimple.Kind.SQUEEZE, [LEFT])
+	messy.set_travel(90.0, 0.0)
+	messy.set_travel(0.0, 0.0)
+	_pimple_step(messy)
+	_pimple_step(messy)
+	_check_eq(messy.state, Pimple.State.POPPED, "messy pop")
+	_check(not messy.is_sore(), "a messy pop leaves no sore spot")
+	messy.free()
+
+
+func _test_spots_fade() -> void:
+	var lifetime := _balancing.spot_time + _balancing.spot_fade_time
+	_check(_balancing.spot_time > 0.0 and lifetime <= 10.0, "spots fade after a few seconds")
+	var messy := _pressed_pimple(Pimple.Kind.SQUEEZE, [LEFT])
+	messy.set_travel(90.0, 0.0)
+	messy.set_travel(0.0, 0.0)
+	_pimple_step(messy)
+	_pimple_step(messy)
+	messy.advance(_balancing.spot_time - 0.1)
+	_check(not messy.is_queued_for_deletion(), "messy spot still there before fading")
+	messy.advance(_balancing.spot_fade_time)
+	_check(not messy.is_queued_for_deletion(), "messy spot fading")
+	messy.advance(0.2)
+	_check(messy.is_queued_for_deletion(), "messy spot gone after %.1f s" % lifetime)
+	messy.free()
+	var clean := _pressed_pimple(Pimple.Kind.SQUEEZE, [LEFT])
+	_pimple_step(clean)
+	_pimple_step(clean)
+	clean.advance(Pimple.CLEAN_MARK_TIME + 0.05)
+	_check(clean.is_queued_for_deletion(), "a clean pop's mark goes quickly")
+	clean.free()
+
+
+## What the look is drawn from: progress, inflammation and the shiver before the
+## last step.
+func _test_look_values() -> void:
+	var pimple := _pressed_pimple(Pimple.Kind.SQUEEZE, [LEFT, RIGHT], 3)
+	_check_eq([pimple.progress(), pimple.inflammation()], [0.0, 0.0], "fresh: no swell")
+	_check(not pimple.is_trembling(), "fresh: no shiver")
+	_pimple_step(pimple)
+	_check(is_equal_approx(pimple.progress(), 1.0 / 3.0), "one of three: a third")
+	_check(not pimple.is_trembling(), "two left: no shiver yet")
+	_pimple_step(pimple)
+	_check(pimple.is_trembling(), "last step due: shivers")
+	pimple.set_travel(90.0, 90.0)
+	_check(is_equal_approx(pimple.inflammation(), 1.0 / 3.0), "one mistake: a third red")
+	pimple.set_travel(0.0, 0.0)
+	pimple.set_travel(90.0, 90.0)
+	_check(is_equal_approx(pimple.inflammation(), 2.0 / 3.0), "two mistakes: two thirds red")
+	pimple.free()
+	# Every look draws without errors: each type and stage, held and not, with
+	# mistakes, and the marks.
+	var drawn: Array[Pimple] = []
+	for kind: Pimple.Kind in Pimple.Kind.values():
+		for stage: Pimple.State in [Pimple.State.UNRIPE, Pimple.State.RIPE, Pimple.State.OVERRIPE]:
+			for held in [false, true]:
+				var one := _new_pimple(stage, kind)
+				if kind != Pimple.Kind.BLACKHEAD:
+					one.mistakes = 2
+					one.steps_done = 1
+				if held:
+					one.begin_press()
+					one.set_travel(30.0, 10.0, 0.3)
+				drawn.append(one)
+	var crushed := _pressed_pimple(Pimple.Kind.PULL, [LEFT])
+	for i in 3:
+		crushed.set_travel(90.0, 0.0)
+		crushed.set_travel(0.0, 0.0)
+	drawn.append(crushed)
+	var popped := _pressed_pimple(Pimple.Kind.BOSS)
+	for i in popped.steps_total():
+		_pimple_step(popped)
+	drawn.append(popped)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	for one in drawn:
+		one.free()

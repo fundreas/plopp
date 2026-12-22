@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://5usnxtpwbh1r" path="res://scripts/game.gd" id="1_game"]
 [ext_resource type="Script" uid="uid://8xvup312mnof" path="res://scripts/character.gd" id="2_char"]
 [ext_resource type="PackedScene" uid="uid://byiotdtyfpx7g" path="res://scenes/hud.tscn" id="3_hud"]
+[ext_resource type="Script" uid="uid://dbrq5uuwrqny1" path="res://scripts/thumb_bar.gd" id="4_bar"]
 
 [node name="Game" type="Control"]
 layout_mode = 3
@@ -76,6 +77,10 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
+
+[node name="ThumbBar" type="Node2D" parent="."]
+unique_name_in_owner = true
+script = ExtResource("4_bar")
 
 [node name="Effects" type="Node2D" parent="."]
 unique_name_in_owner = true

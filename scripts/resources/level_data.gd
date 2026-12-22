@@ -20,7 +20,12 @@ extends Resource
 @export var twitch_duration: float = 0.6
 
 @export_group("Pimples")
-@export var normal_count: int = 10
+## Pimples worked by pushing the thumbs in, and by pulling them out. Keep the two
+## roughly equal.
+@export var squeeze_count: int = 5
+@export var pull_count: int = 5
+## Thumb steps a squeeze or pull pimple needs, the last one with both thumbs.
+@export var steps_per_pimple: int = 2
 @export var blackhead_count: int = 0
 @export var deep_count: int = 0
 ## Bosses spawn after every other pimple of the level.
@@ -48,14 +53,16 @@ extends Resource
 
 
 func pimple_total() -> int:
-	return normal_count + blackhead_count + deep_count + boss_count
+	return squeeze_count + pull_count + blackhead_count + deep_count + boss_count
 
 
 ## The kinds in spawn order: everything but the boss shuffled, the boss last.
 func spawn_order(rng: RandomNumberGenerator) -> Array[Pimple.Kind]:
 	var order: Array[Pimple.Kind] = []
-	for i in normal_count:
-		order.append(Pimple.Kind.NORMAL)
+	for i in squeeze_count:
+		order.append(Pimple.Kind.SQUEEZE)
+	for i in pull_count:
+		order.append(Pimple.Kind.PULL)
 	for i in blackhead_count:
 		order.append(Pimple.Kind.BLACKHEAD)
 	for i in deep_count:
