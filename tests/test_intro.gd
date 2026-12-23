@@ -10,6 +10,7 @@ func run_tests() -> void:
 	SoundManager.effects_on = true
 	await _test_cards_in_order()
 	await _test_replay()
+	await _test_music()
 	await _test_wait_for_tap()
 	await _test_without_sound()
 	await _test_card_two()
@@ -96,6 +97,38 @@ func _test_replay() -> void:
 	_check(not intro.buttons_shown, "the memo runs from the start again")
 	intro.advance(0.1)
 	_check(intro.buttons_shown, "the buttons come back after it")
+
+
+## The intro's own music loops quietly under all cards, whatever the memos do, and
+## obeys the music switch.
+func _test_music() -> void:
+	SoundManager.stop_all()
+	var intro := await _open_intro()
+	var music: AudioStreamPlayer = SoundManager.get_node("Music")
+	_check(SoundManager.has_sound(Intro.MUSIC), "there is music for the intro")
+	_check_eq(SoundManager.music_name, Intro.MUSIC, "the intro asks for its music")
+	_check(SoundManager.is_music_playing(), "it plays from card 1 on")
+	_check_eq(music.volume_db, Intro.MUSIC_VOLUME_DB, "at the intro's volume")
+	_check(Intro.MUSIC_VOLUME_DB < SoundManager.MUSIC_VOLUME_DB, "quieter than the game's music")
+	_check(music.stream.get("loop") == true, "it loops")
+	var stream := music.stream
+	await _finish_memo(intro)
+	await _tap_button("%ReplayButton")
+	await _finish_memo(intro)
+	await _tap_button("%NextButton")
+	_check_eq(intro.card_number, 2, "on card 2")
+	_check(music.playing and music.stream == stream, "the same music goes on across the cards")
+	SoundManager.music_on = false
+	_check(not SoundManager.is_music_playing(), "music switched off: silent")
+	_check(intro.memo_playing, "the memo still speaks")
+	SoundManager.music_on = true
+	_check(SoundManager.is_music_playing(), "and on again")
+	SoundManager.stop_all()
+	SoundManager.music_on = false
+	intro.start(false)
+	_check(not music.playing, "started with the music off: it is not started at all")
+	SoundManager.music_on = true
+	_check(SoundManager.is_music_playing(), "switched on: now it plays")
 
 
 func _test_wait_for_tap() -> void:

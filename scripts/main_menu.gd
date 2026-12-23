@@ -16,7 +16,8 @@ func _ready() -> void:
 	_play_button.pressed.connect(GameState.start_playing)
 	_how_to_button.pressed.connect(GameState.show_tutorial)
 	if not SaveManager.intro_seen():
-		# No music before the intro is over: it is never started, not paused.
+		# The game's music waits for the end of the intro (which has its own): it is
+		# never started before, not paused.
 		if _install_prompt.visible:
 			_install_prompt.closed.connect(GameState.show_intro, CONNECT_ONE_SHOT)
 		else:

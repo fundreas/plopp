@@ -204,7 +204,12 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
   `SaveManager.intro_seen()` is false, starts no music and calls `GameState.show_intro()` once
   `InstallPrompt` emits `closed` (at once, deferred, when no offer shows); `show_intro()`
   connects `finished` to `GameState.finish_intro()` (note it seen, back to the menu, which
-  starts the music). The music is never started during the intro, not paused. The offer shows
+  starts the music). `Intro.start` plays the intro's own music under all cards
+  (`SoundManager.play_music(Intro.MUSIC, Intro.MUSIC_VOLUME_DB)`: `intro_music`, quieter than
+  the game's, obeying the music switch); the menu's `play_music("music")` replaces it
+  (`play_music` swaps pieces with stop and play and sets the volume; `SoundManager.music_name`
+  is the piece asked for). The game's music is never started before or during the intro, not
+  paused. The offer shows
   once per start (`InstallPrompt.asked`); tests pick the start's offer with
   `InstallPrompt.start_offer`. `SoundManager.left` needs no dialog here; outside a browser
   `Intro.advance` pauses the memo and stands still while `SoundManager.away` (in the browser a

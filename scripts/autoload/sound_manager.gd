@@ -50,6 +50,8 @@ var quiet: bool = false:
 		_sync_music()
 ## True while the page or app is left: nothing is audible.
 var away: bool = false
+## Name of the music that was last asked for ("" for none).
+var music_name: String = ""
 ## Volume (dB) the grip loop was last set to.
 var grip_volume_db: float:
 	get:
@@ -119,6 +121,7 @@ func stop_all() -> void:
 	_music_player.stop()
 	_music_stream = null
 	_music_started = false
+	music_name = ""
 	stop_grip()
 
 
@@ -161,13 +164,16 @@ func is_grip_playing() -> bool:
 
 
 ## Starts the looping background music, or leaves it running if it already plays.
-## While the music is switched off it only starts once it is switched on.
-func play_music(music_name: String) -> void:
-	var stream := get_stream(music_name)
+## While the music is switched off it only starts once it is switched on. Another
+## piece replaces the one that plays (the intro's music gives way to the game's).
+func play_music(piece: String, volume_db: float = MUSIC_VOLUME_DB) -> void:
+	var stream := get_stream(piece)
 	if stream == null or stream == _music_stream:
 		return
 	_loop(stream)
 	_music_player.stop()
+	_music_player.volume_db = volume_db
+	music_name = piece
 	_music_stream = stream
 	_music_started = false
 	_sync_music()

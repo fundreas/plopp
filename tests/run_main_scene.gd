@@ -2,7 +2,7 @@ extends SceneTree
 ## Starts the main scene headless, lets it run for a moment and quits (run by
 ## tools/checks.sh): godot --headless --path . --script res://tests/run_main_scene.gd
 ##
-## The menu starts the music (on a first start the intro its memo instead), and
+## The menu starts the music (on a first start the intro its own and its memo), and
 ## whatever still plays when the engine shuts down is reported as leaked: so the scene
 ## is unloaded (the intro stops its memo), the sounds are stopped and get a moment of
 ## real time.

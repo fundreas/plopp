@@ -17,6 +17,15 @@ Step 2:
 - [x] Exit checks: `tools/checks.sh` all passed, 1799 checks, 0 failed
 - [x] Browser check (headless Chromium, fresh profile, local port 8743): first start and reload as intended
 
+Afterwards:
+
+- [x] Music under the cards: `assets/sounds/intro_music.ogg` ("Cozy Puzzle Title" by MintoDog,
+  CC0, https://opengameart.org/content/cozy-puzzle-title, re-encoded at Vorbis quality 0.3),
+  started by `Intro.start` through `SoundManager.play_music` at −18 dB (the game's music plays
+  at −14 dB), replaced by the game's music in the menu. Tests in `test_intro.gd`
+  (`_test_music`) and the first start checks in `test_flow.gd`. Not heard and not tried in a
+  browser or on a phone.
+
 Now: finished; step 2 report at the end
 
 ## Report for step 1

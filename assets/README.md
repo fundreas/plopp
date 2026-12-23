@@ -100,6 +100,7 @@ Der `SoundManager` spielt diese Namen ab:
 | `fail` | Level ohne Stern beendet oder Figur geflüchtet |
 | `win` | Level mit mindestens einem Stern geschafft |
 | `music` | Hintergrundmusik: startet im Hauptmenü (beim allerersten Start erst nach dem Intro), läuft leise in Schleife über alle Bildschirme |
+| `intro_music` | leise Musik unter allen fünf Karten des Intros, in Schleife; im Menü löst `music` sie ab |
 | `intro_1` … `intro_5` | die gesprochenen Sprachnachrichten des Intros, eine je Karte (siehe unten) |
 | `grip` | Schleife, solange zwei Daumen einen Pickel halten: ein Zischen (wie Tropfen auf einer heißen Platte), anfangs fast unhörbar, je weiter der Pickel ist, desto lauter (lässt man locker, wird es leiser); stoppt beim Loslassen, Plopp, Zerquetschen, Pause und Levelende |
 
@@ -119,6 +120,7 @@ Sie wurden nur zugeschnitten, in der Lautstärke angeglichen und nach OGG umgewa
 | `win.ogg` | „Win sound effect“, https://opengameart.org/content/win-sound-effect |
 | `fail.ogg` | „Game Over Trumpet SFX“, https://opengameart.org/content/game-over-trumpet-sfx |
 | `music.ogg` | „Cozy Puzzle In-Game 2“, https://opengameart.org/node/185146 |
+| `intro_music.ogg` | „Cozy Puzzle Title“ (MintoDog, `cozy_puzzle_title_bpm95.ogg`), https://opengameart.org/content/cozy-puzzle-title |
 | `intro_1.ogg` … `intro_5.ogg` | eigene Sprachnachrichten (`apf-memos/plopp_memo_1.mp4` … `_5.mp4`, nicht im Repo), mit `tools/make_intro_sounds.sh` umgewandelt |
 | `grip.ogg` | „Steam release sounds“ (`steam_hisses.zip`), https://opengameart.org/content/steam-release-sounds, mit `tools/make_grip_sound.py` zu einem gleichmäßigen Zischen verstreut |
 
@@ -137,7 +139,9 @@ erzeugt `tools/make_grip_sound.py` aus der Aufnahme (braucht numpy und soundfile
 Beim allerersten Start (nach dem Angebot, das Spiel auf den Home-Bildschirm zu legen) spielt
 das Intro: fünf Karten, jede spricht ihre Nachricht `intro_<n>` von selbst, Karte 1 also
 `intro_1`. Danach erscheinen zwei Buttons, Nochmal (Kreispfeil) und Weiter (Pfeil); Weiter
-auf Karte 5 führt ins Menü, dann startet die Musik. Das Intro kommt auf diesem Gerät nur
+auf Karte 5 führt ins Menü, dann startet die Musik. Unter allen Karten läuft leise
+`intro_music` (ein ruhiges Stück ohne aufdringliche Melodie passt, die Stimme soll klar
+darüber liegen; der Musik-Schalter gilt auch dafür). Das Intro kommt auf diesem Gerät nur
 einmal (im Browser der localStorage-Eintrag `intro_seen`, sonst der Schlüssel `intro_seen` im
 Spielstand).
 

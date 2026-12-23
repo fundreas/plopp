@@ -6,6 +6,10 @@ extends Control
 ## last card emits `finished` once. The main menu starts it the very first time
 ## (GameState.show_intro(), which leads `finished` to GameState.finish_intro()).
 ##
+## Under all cards the intro's own music loops quietly (assets/sounds/intro_music,
+## through SoundManager like the game's music, so the music switch and leaving the
+## page work on it); the menu's music replaces it afterwards.
+##
 ## No clock of its own: advance(delta) drives the memo timer, the buttons, the cross
 ## fade and the card animations. A memo is over when its length plus a short tail has
 ## passed in advance() time, not on the player's finished signal (in the Web build the
@@ -31,6 +35,9 @@ const MEMO_TAIL := 0.3
 const MIN_SHOW := 1.5
 const FADE_TIME := 0.3
 const POP_TIME := 0.25
+## The music under the cards, well below the voice.
+const MUSIC := "intro_music"
+const MUSIC_VOLUME_DB := -18.0
 
 ## The card that shows (1 to 5; 0 before start()).
 var card_number: int:
@@ -115,6 +122,8 @@ static func needs_tap() -> bool:
 func start(wait_for_tap: bool) -> void:
 	_player.stop()
 	_play_button.hide()
+	# In a browser it sounds from the first tap on, like the menu's music.
+	SoundManager.play_music(MUSIC, MUSIC_VOLUME_DB)
 	_show_card(1, false)
 	if wait_for_tap:
 		_phase = Phase.WAIT_TAP

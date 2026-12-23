@@ -607,8 +607,13 @@ func _test_flow() -> void:
 	reset_save()
 
 
+## True while the piece `piece` is the music and audible.
+func _music_is(piece: String) -> bool:
+	return SoundManager.music_name == piece and SoundManager.is_music_playing()
+
+
 ## True while the music player plays at all (also paused): the music must not be
-## started during the intro, not merely paused.
+## started under the install offer, not merely paused.
 func _music_started() -> bool:
 	return (SoundManager.get_node("Music") as AudioStreamPlayer).playing
 
@@ -628,7 +633,7 @@ func _new_start(offer: int, first: String = "MainMenu") -> bool:
 
 
 ## The very first start in a browser tab: the install offer over the menu, then the
-## intro without music, after its last card the menu with music. The intro is
+## intro with its own music, after its last card the menu with the game's music. The intro is
 ## remembered in the save.
 func _test_first_start() -> void:
 	reset_save(false)
@@ -648,18 +653,20 @@ func _test_first_start() -> void:
 	for number in range(1, Intro.CARDS.size() + 1):
 		var what := "first start, card %d: " % number
 		_check_eq(intro.card_number, number, what + "in order")
-		_check(not _music_started(), what + "no music while the memo plays")
+		_check(_music_is(Intro.MUSIC), what + "the intro's music while the memo plays")
 		intro.advance(intro.memo_stream.get_length() + Intro.MEMO_TAIL + Intro.POP_TIME + 0.05)
 		await get_tree().process_frame
 		_check(intro.buttons_shown, what + "the buttons after the memo")
-		_check(not _music_started(), what + "no music after the memo")
+		_check(_music_is(Intro.MUSIC), what + "the intro's music after the memo")
 		if number < Intro.CARDS.size():
 			await _tap_button("%NextButton")
 	_check(not SaveManager.intro_seen(), "first start: not seen before the last next")
 	await _tap_button("%NextButton")
 	_check(await _wait_for_scene("MainMenu"), "first start: the last next opens the menu")
 	_check(SaveManager.intro_seen(), "first start: the intro is noted as seen")
-	_check(SoundManager.is_music_playing(), "first start: the music starts in the menu")
+	_check(_music_is("music"), "first start: the game's music starts in the menu")
+	var music_player := SoundManager.get_node("Music") as AudioStreamPlayer
+	_check_eq(music_player.volume_db, SoundManager.MUSIC_VOLUME_DB, "first start: at its volume")
 	_check(not _scene_node("%InstallPrompt").visible, "first start: the offer does not come back")
 	for i in 10:
 		await get_tree().process_frame
@@ -673,7 +680,7 @@ func _test_second_start() -> void:
 	SaveManager.reload()
 	_check(SaveManager.intro_seen(), "second start: the save knows the intro")
 	_check(await _new_start(InstallPrompt.Offer.NONE), "second start: the menu opens")
-	_check(SoundManager.is_music_playing(), "second start: the music plays at once")
+	_check(_music_is("music"), "second start: the game's music plays at once")
 	for i in 10:
 		await get_tree().process_frame
 	_check_eq(get_tree().current_scene.name, "MainMenu", "second start: no intro")
@@ -683,12 +690,12 @@ func _test_second_start() -> void:
 
 
 ## Without an offer (outside a browser, or started from the home screen) the intro
-## comes at once, without music.
+## comes at once, with its own music.
 func _test_first_start_without_offer() -> void:
 	reset_save(false)
 	_check(await _new_start(InstallPrompt.Offer.NONE, "Intro"), "no offer: the intro at once")
 	_check(InstallPrompt.asked, "no offer: the menu gave the offer its turn first")
-	_check(not _music_started(), "no offer: no music in the intro")
+	_check(_music_is(Intro.MUSIC), "no offer: the intro's music in the intro")
 	_check_eq((get_tree().current_scene as Intro).card_number, 1, "no offer: card 1")
 	reset_save()
 	GameState.go_to_menu()
