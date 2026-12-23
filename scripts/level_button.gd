@@ -1,9 +1,12 @@
 class_name LevelButton
 extends Button
-## One level in the level select: name, best stars and best score, or a lock.
+## One level in the level select: name, best stars and best score; a locked one
+## shows a lock and keeps its name secret ("???").
 
 const LOCK_COLOR := Color("4a2c1d")
 const LOCKED_TINT := Color(0.75, 0.75, 0.75)
+## What a locked level is called: what comes next is a surprise.
+const SECRET_NAME := "???"
 
 var locked: bool = false
 
@@ -19,7 +22,7 @@ func _ready() -> void:
 
 func show_level(title: String, best_stars: int, best_score: int, unlocked: bool) -> void:
 	locked = not unlocked
-	_name_label.text = title
+	_name_label.text = title if unlocked else SECRET_NAME
 	_stars.filled = best_stars
 	_best_label.text = "Bestwert %d" % best_score if best_score > 0 else "Noch nicht gespielt"
 	_stars.visible = unlocked

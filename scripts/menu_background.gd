@@ -2,7 +2,8 @@ class_name MenuBackground
 extends Control
 ## The main menu's backdrop: a warm sky with slowly turning rays, on which pimples
 ## come up at random places, grow, ripen, pop by themselves and are gone. A tap
-## pops one early ("Plopp!", the pop sound).
+## pops one early ("Plopp!", the pop sound). With `pimples` off (the level select) it
+## is the sky and the rays alone.
 
 const TOP := Color("ffe7b8")
 const BOTTOM := Color("ffb08f")
@@ -34,6 +35,10 @@ const MOUND := Color("f7a99b")
 const MOUND_RIPE := Color("ee6a5c")
 const HEAD := Color("ffe27a")
 
+## Whether pimples come up at all. Off (the level select), it is only the sky with
+## its turning rays, and taps go through it.
+@export var pimples: bool = true
+
 ## How many pimples were popped by taps.
 var pops: int = 0
 
@@ -47,6 +52,8 @@ var _bursts: Array[Dictionary] = []
 
 func _ready() -> void:
 	_rng.randomize()
+	if not pimples:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
 	resized.connect(_fill)
 	_fill()
 
@@ -163,6 +170,8 @@ func _draw_burst(burst: Dictionary) -> void:
 ## the others come after their pause.
 func _fill() -> void:
 	_pimples.clear()
+	if not pimples:
+		return
 	for index in PIMPLES:
 		var pimple := {}
 		_renew(pimple)

@@ -551,6 +551,10 @@ func _test_flow() -> void:
 	_check(SaveManager.tutorial_seen(), "skipped: seen")
 	var back_button: LevelButton = _scene_node("%LevelButtons/Level_back")
 	_check(back_button.disabled and back_button.locked, "Rücken locked at the start")
+	var names: Array[String] = []
+	for id: String in ["face", "back", "chest"]:
+		names.append((_scene_node("%LevelButtons/Level_" + id + "/%NameLabel") as Label).text)
+	_check_eq(names, ["Gesicht", "???", "???"], "locked levels keep their names secret")
 	await _tap_button("%LevelButtons/Level_back")
 	for i in 5:
 		await get_tree().process_frame
@@ -602,6 +606,16 @@ func _test_flow() -> void:
 	_check_eq(face_button.get_node("%BestLabel").text, "Bestwert %d" % one_star, "best score shown")
 	_check(not _scene_node("%LevelButtons/Level_back").disabled, "Rücken open now")
 	_check(_scene_node("%LevelButtons/Level_chest").disabled, "Brust still locked")
+	_check_eq(
+		(_scene_node("%LevelButtons/Level_back/%NameLabel") as Label).text,
+		"Rücken",
+		"an opened level shows its name"
+	)
+	_check_eq(
+		(_scene_node("%LevelButtons/Level_chest/%NameLabel") as Label).text,
+		"???",
+		"the next one stays a secret"
+	)
 	await _click_button("%BackButton")
 	_check(await _wait_for_scene("MainMenu"), "Zurück returns to the menu")
 	reset_save()
@@ -702,6 +716,22 @@ func _test_second_start() -> void:
 	await _tap_splash()
 	_check(await _wait_for_scene("MainMenu"), "second start: the tap leads to the menu")
 	_check(_music_is("music"), "second start: the game's music plays in the menu")
+	var title: PloppTitle = _scene_node("%Title")
+	var layout := PloppTitle.layout_for(title.size.x, title.size.y / 2.0, title.font_size, 1.0)
+	var first: Vector2 = layout.centers[0]
+	var last: Vector2 = layout.centers[PloppTitle.TITLE.length() - 1]
+	_check(first.x > 0.0 and last.x < title.size.x, "menu: the title with the pimple fits")
+	_check(layout.radius > 30.0, "menu: its pimple is a big one")
+	_check_eq(title.mouse_filter, Control.MOUSE_FILTER_IGNORE, "menu: taps go through the title")
+	GameState.go_to_level_select()
+	_check(await _wait_for_scene("LevelSelect"), "level select: opens")
+	var sky: MenuBackground = _scene_node("%Background")
+	for i in 30:
+		await get_tree().process_frame
+	_check_eq(sky.pimple_count(), 0, "level select: the menu's sky without pimples")
+	_check_eq(sky.mouse_filter, Control.MOUSE_FILTER_IGNORE, "level select: taps go through it")
+	GameState.go_to_menu()
+	_check(await _wait_for_scene("MainMenu"), "level select: back to the menu")
 	for i in 10:
 		await get_tree().process_frame
 	_check_eq(get_tree().current_scene.name, "MainMenu", "second start: no intro")

@@ -1,8 +1,8 @@
 class_name Splash
 extends Control
-## The first screen after loading: the title "Plopp" whose "o" is a big ripe pimple,
-## on the menu's sky, with no words besides. It waits for a tap (anywhere); then the
-## pimple pops, its content covers the screen and the game goes on
+## The first screen after loading: the title "Plopp" whose "o" is a big ripe pimple
+## (`PloppTitle` draws it), on the menu's sky, with no words besides. It waits for a
+## tap (anywhere); then the pimple pops, its content covers the screen and the game goes on
 ## (`GameState.start_from_splash`: the intro the very first time, else the menu).
 ## The tap is also what lets a browser play sound, so the intro can speak at once.
 ##
@@ -16,23 +16,11 @@ extends Control
 
 signal finished
 
-const TITLE := "Plopp"
-## Which letter of the title is the pimple.
-const PIMPLE_LETTER := 2
+## The title's biggest font size, its widest share of the screen, and where its middle
+## sits (share of the height).
 const FONT_SIZE := 230
-## The title's widest share of the screen, and where its middle sits (share of the height).
 const TITLE_WIDTH := 0.9
 const TITLE_Y := 0.38
-## The pimple's radius as a share of the font size.
-const PIMPLE_RADIUS := 0.3
-## How far below the title's middle it sits (share of the font size): where an "o" would.
-const PIMPLE_DROP := 0.1
-## Beats per second of the letters' bounce and how high they hop (px).
-const BEAT := 1.6
-const HOP := 16.0
-## How much the pimple breathes (share of its radius) and trembles (px).
-const BREATH := 0.07
-const TREMBLE := 2.0
 ## Seconds from the tap to the next scene: the pimple ducks, bursts, and its
 ## content spreads over the whole screen.
 const DUCK_TIME := 0.1
@@ -121,7 +109,7 @@ func pimple_center() -> Vector2:
 	if gift:
 		return GiftCard.present_center(size)
 	var layout := _layout()
-	return layout.centers[PIMPLE_LETTER]
+	return layout.centers[PloppTitle.PIMPLE_LETTER]
 
 
 func _draw() -> void:
@@ -135,40 +123,19 @@ func _draw() -> void:
 	var bottom := MenuBackground.BOTTOM
 	draw_polygon(corners, PackedColorArray([top, top, bottom, bottom]))
 	var layout := _layout()
-	var center: Vector2 = layout.centers[PIMPLE_LETTER]
+	var center: Vector2 = layout.centers[PloppTitle.PIMPLE_LETTER]
 	_draw_rays(center)
 	_draw_sparkles(center, layout.radius)
-	for index in TITLE.length():
-		if index != PIMPLE_LETTER:
-			_draw_letter(index, layout)
+	# After the tap the letters are thrown away from the pimple.
+	PloppTitle.draw_letters(self, layout, _time, _pop_share() if popped else -1.0)
 	if not popped:
-		_draw_pimple(center, layout.radius)
+		PloppTitle.draw_pimple(self, center, layout.radius, _time)
 	else:
 		_draw_pop(center, layout.radius)
 
 
-## Sizes and places for the title at this screen size: {scale, radius, centers}.
 func _layout() -> Dictionary:
-	var font := ThemeDB.fallback_font
-	var widths: Array[float] = []
-	var total := 0.0
-	for index in TITLE.length():
-		var width := PIMPLE_RADIUS * FONT_SIZE * 2.0
-		if index != PIMPLE_LETTER:
-			width = font.get_string_size(TITLE[index], HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
-		widths.append(width)
-		total += width
-	var scale_by := minf(1.0, size.x * TITLE_WIDTH / total)
-	var x := (size.x - total * scale_by) / 2.0
-	var centers: Array[Vector2] = []
-	for index in widths.size():
-		var width := widths[index]
-		var center := Vector2(x + width * scale_by / 2.0, size.y * TITLE_Y)
-		if index == PIMPLE_LETTER:
-			center.y += PIMPLE_DROP * FONT_SIZE * scale_by
-		centers.append(center)
-		x += width * scale_by
-	return {"scale": scale_by, "radius": PIMPLE_RADIUS * FONT_SIZE * scale_by, "centers": centers}
+	return PloppTitle.layout_for(size.x, size.y * TITLE_Y, FONT_SIZE, TITLE_WIDTH)
 
 
 func _draw_rays(center: Vector2) -> void:
@@ -202,61 +169,6 @@ func _draw_star(at: Vector2, reach: float, color: Color) -> void:
 	draw_colored_polygon(points, color)
 
 
-## One letter of the title: it hops in the beat, one after the other; after the tap
-## it is thrown away from the pimple.
-func _draw_letter(index: int, layout: Dictionary) -> void:
-	var font := ThemeDB.fallback_font
-	var letter := TITLE[index]
-	var at: Vector2 = layout.centers[index]
-	var turn := 0.0
-	var squash := Vector2.ONE
-	if popped:
-		var share := _pop_share()
-		var away: Vector2 = at - layout.centers[PIMPLE_LETTER]
-		at += away.normalized() * 260.0 * ease(share, 0.4) + Vector2(0.0, -90.0 * sin(PI * share))
-		turn = signf(away.x) * share * 0.9
-	else:
-		var phase := fposmod(_time * BEAT - index * 0.18, 1.0)
-		var hop := sin(PI * minf(phase * 2.0, 1.0))
-		at.y -= HOP * hop
-		squash = Vector2(1.0 - 0.05 * hop, 1.0 + 0.07 * hop)
-		turn = sin(_time * BEAT * PI - index) * 0.03
-	var font_size := int(FONT_SIZE * layout.scale)
-	var text_size := font.get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-	var origin := Vector2(-text_size.x / 2.0, font.get_ascent(font_size) - text_size.y / 2.0)
-	var outline := int(26 * layout.scale)
-	draw_set_transform(at + Vector2(0.0, 10.0), turn, squash)
-	draw_string_outline(
-		font, origin, letter, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, outline, Style.SHADOW
-	)
-	draw_set_transform(at, turn, squash)
-	draw_string_outline(
-		font, origin, letter, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, outline, Style.OUTLINE
-	)
-	draw_string(font, origin, letter, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Style.CREAM)
-	draw_set_transform(Vector2.ZERO)
-
-
-## The "o": a ripe pimple that breathes, trembles now and then and wants out.
-func _draw_pimple(center: Vector2, base_radius: float) -> void:
-	var breath := sin(_time * BEAT * PI)
-	var radius := base_radius * (1.0 + BREATH * breath)
-	var at := center
-	# Every few seconds it trembles as if it could not wait.
-	if fposmod(_time, 2.6) > 2.0:
-		at += Vector2(sin(_time * 61.0), cos(_time * 47.0)) * TREMBLE
-	draw_circle(at, radius * 1.5, MenuBackground.HALO)
-	draw_circle(at + Vector2(0.0, 8.0), radius + 6.0, Style.SHADOW)
-	draw_circle(at, radius + 7.0, Style.OUTLINE)
-	draw_circle(at, radius, MenuBackground.MOUND_RIPE)
-	draw_circle(at + Vector2(0.0, -radius * 0.08), radius * 0.86, Color("f4806f"))
-	var head := radius * (0.46 + 0.05 * breath)
-	draw_circle(at, head + 5.0, Style.OUTLINE)
-	draw_circle(at, head, MenuBackground.HEAD)
-	draw_circle(at + Vector2(-0.16, -0.18) * radius, head * 0.3, Color(1.0, 1.0, 1.0, 0.75))
-	draw_circle(at + Vector2(-0.55, -0.55) * radius, radius * 0.13, Color(1.0, 1.0, 1.0, 0.85))
-
-
 ## 0 to 1 over the pop.
 func _pop_share() -> float:
 	return clampf(_pop_age / POP_TIME, 0.0, 1.0)
@@ -268,7 +180,7 @@ func _draw_pop(center: Vector2, radius: float) -> void:
 	if _pop_age < DUCK_TIME:
 		var duck := _pop_age / DUCK_TIME
 		draw_set_transform(center, 0.0, Vector2(1.0 + 0.25 * duck, 1.0 - 0.3 * duck))
-		_draw_pimple(Vector2.ZERO, radius)
+		PloppTitle.draw_pimple(self, Vector2.ZERO, radius, _time)
 		draw_set_transform(Vector2.ZERO)
 		return
 	var share := (_pop_age - DUCK_TIME) / (POP_TIME - DUCK_TIME)

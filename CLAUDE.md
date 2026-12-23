@@ -187,6 +187,12 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
   `pause()` (so nothing happens after the end or outside a round or the tutorial). Back, the
   sound comes back and the dialog stays open. Outside a browser `Game` also pauses on
   `NOTIFICATION_APPLICATION_FOCUS_OUT` (sound stays).
+- `PloppTitle` (`scripts/plopp_title.gd`): the title "Plopp" with hopping letters and a ripe
+  pimple for the "o". The menu's `%Title` is one (fits its width, lets taps through); the
+  splash draws the same title through its static functions (`layout_for`, `draw_letters`,
+  `draw_pimple`). The level select's `%Background` is a `MenuBackground` with `pimples = false`
+  (sky and rays only, taps go through). A locked `LevelButton` shows `SECRET_NAME` ("???")
+  instead of its level's name.
 - `MenuBackground` (`scripts/menu_background.gd`, the menu's `%Background`): a warm sky with
   turning rays on which a few pimples (three slots, each pausing between two) come up at random
   places, grow, ripen and pop by themselves; a

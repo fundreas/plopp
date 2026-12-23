@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://b5r1l7s3k9vw"]
 
 [ext_resource type="Script" uid="uid://cqj2eelftblk3" path="res://scripts/level_select.gd" id="1_select"]
+[ext_resource type="Script" uid="uid://c75xrnox1nryb" path="res://scripts/menu_background.gd" id="9_back"]
 
 [node name="LevelSelect" type="Control"]
 layout_mode = 3
@@ -11,14 +12,16 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_select")
 
-[node name="Background" type="ColorRect" parent="."]
+[node name="Background" type="Control" parent="."]
+unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.99, 0.87, 0.78, 1)
+script = ExtResource("9_back")
+pimples = false
 
 [node name="Layout" type="VBoxContainer" parent="."]
 layout_mode = 1

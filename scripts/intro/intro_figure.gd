@@ -605,43 +605,54 @@ func _draw_grin(canvas: CanvasItem) -> void:
 			)
 
 
-## Thick dark oval frames over the eyes, the lenses lit by the laptop.
+## His own glasses: a thin black metal frame with big round lenses, a little wider
+## than high and flatter on top, a fine bridge high up and thin temples to the ears.
+## The lenses are lit by the laptop.
 func _draw_glasses(canvas: CanvasItem) -> void:
-	var frame := Color("2b2320")
+	var frame := Color("1f1c1e")
+	var half := Vector2(134.0, 120.0)
+	var centers: Array[Vector2] = []
 	for eye in IntroPaint.EYES:
-		var lens := Rect2(eye + Vector2(-128, -84), Vector2(256, 172))
-		var oval := IntroPaint.ellipse(lens.get_center(), 128.0, 86.0, 0.0, 48)
-		canvas.draw_colored_polygon(oval, Color(0.78, 0.9, 1.0, 0.28))
-		IntroPaint.outline(canvas, oval, 22.0, frame)
-		# The screen's light on the lens: a shine and two lines of code.
-		canvas.draw_line(
-			lens.position + Vector2(62, 52),
-			lens.position + Vector2(94, 36),
-			Color(1, 1, 1, 0.8),
-			10.0,
-			true
-		)
-		for row in 2:
-			var start := lens.position + Vector2(112 + row * 10, 112 + row * 20)
+		# The eye sits in the upper half of its lens.
+		var center := eye + Vector2(0, 24)
+		centers.append(center)
+		var rim := PackedVector2Array()
+		for i in 56:
+			var angle := TAU * i / 56.0
+			var point := Vector2(cos(angle) * half.x, sin(angle) * half.y)
+			if point.y < 0.0:
+				point.y *= 0.86
+			rim.append(center + point)
+		canvas.draw_colored_polygon(rim, Color(0.8, 0.92, 1.0, 0.2))
+		# The screen's light on the lens.
+		for i in 2:
+			var from := center + Vector2(-78 + i * 26, -22)
 			canvas.draw_line(
-				start, start + Vector2(60 - row * 24, 0), Color(0.55, 0.95, 0.7, 0.55), 7.0, true
+				from, from + Vector2(34, -48), Color(1, 1, 1, 0.55 - i * 0.2), 9.0, true
 			)
-	var left: Vector2 = IntroPaint.EYES[0]
-	var right: Vector2 = IntroPaint.EYES[1]
+		IntroPaint.outline(canvas, rim, 10.0, frame)
+	var top := -half.y * 0.86
+	# The bridge between the lenses and the two small nose pads under it.
 	canvas.draw_polyline(
 		IntroPaint.bezier(
-			left + Vector2(122, -24),
-			left + Vector2(140, -54),
-			right + Vector2(-140, -54),
-			right + Vector2(-122, -24),
+			centers[0] + Vector2(half.x * 0.86, top * 0.5),
+			centers[0] + Vector2(half.x + 10, top * 0.78),
+			centers[1] + Vector2(-half.x - 10, top * 0.78),
+			centers[1] + Vector2(-half.x * 0.86, top * 0.5),
 			8
 		),
 		frame,
-		20.0,
+		9.0,
 		true
 	)
-	canvas.draw_line(left + Vector2(-124, -22), Vector2(120, 600), frame, 18.0, true)
-	canvas.draw_line(right + Vector2(124, -22), Vector2(786, 600), frame, 18.0, true)
+	for side: float in [-1.0, 1.0]:
+		var center: Vector2 = centers[0 if side < 0.0 else 1]
+		var pad := center + Vector2(-side * (half.x - 4), 6)
+		canvas.draw_line(pad, pad + Vector2(-side * 8, 30), Color(frame, 0.55), 7.0, true)
+		# The temple from the lens's upper outer edge back to the ear.
+		var hinge := center + Vector2(side * half.x * 0.9, top * 0.5)
+		var ear := Vector2(IntroPaint.FACE_CENTER_X + side * 336, hinge.y + 14)
+		canvas.draw_line(hinge, ear, frame, 9.0, true)
 
 
 func _draw_santa_hat(canvas: CanvasItem) -> void:
