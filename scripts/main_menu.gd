@@ -1,12 +1,12 @@
 extends Control
 ## Main menu: title, the "Spielen" button (the tutorial the first time, then the
-## level select), "So geht's" (the tutorial again) and the sound switch, which is
-## kept in the save. The first button press is also the user interaction the
-## browser needs for audio.
+## level select), "So geht's" (the tutorial again) and the sound switch in the
+## corner (a speaker, struck through while off), which is kept in the save. The
+## first button press is also the user interaction the browser needs for audio.
 
 @onready var _play_button: Button = %PlayButton
 @onready var _how_to_button: Button = %HowToButton
-@onready var _sound_button: Button = %SoundButton
+@onready var _sound_button: SoundButton = %SoundButton
 
 
 func _ready() -> void:
@@ -24,4 +24,4 @@ func _on_sound_pressed() -> void:
 
 
 func _show_sound() -> void:
-	_sound_button.text = "Ton: aus" if SoundManager.muted else "Ton: an"
+	_sound_button.muted = SoundManager.muted

@@ -76,7 +76,7 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
   balancing, last result, unlocking, scene changes ("Spielen" = `start_playing()`: the tutorial
   until it was seen, then the level select). `SaveManager` (autoload): best score/stars per
   level id and the tutorial version last seen in `user://save.json` (`{"version": 1, "levels":
-  {...}, "tutorial_seen": 2, "muted": false}`; the menu's "Ton: an/aus" button sets `muted`
+  {...}, "tutorial_seen": 2, "muted": false}`; the menu's speaker button (`SoundButton`, struck through while off) sets `muted`
   and `SoundManager.muted`, which mutes the master bus; `SaveManager.TUTORIAL_VERSION` is 2 since phase 6; no key means 0,
   phase 5's `true` means 1, so older saves get the new tutorial once); broken files mean a fresh
   start. `SoundManager` (autoload): `play(name)`, silent when `assets/sounds/<name>.(ogg|wav|mp3)`
@@ -145,8 +145,9 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
 ## Reports
 
 Write each step's report to `reports/<step>.md`, with the `## Progress` block at the top.
-`tools/serve_phone.sh` exports, patches only `build/web/index.html` for plain http on the LAN and
-serves it on port 8000 (phone tests).
+`tools/serve_phone.sh` exports and serves `build/web` over https on the LAN, port 8000, with a
+self-signed certificate in `build/cert` (phone tests; Web audio needs https or localhost, over
+plain http the engine's audio start-up fails).
 Screenshots go to `reports/` too. Bot simulations for balancing are scratch scripts, not in the
 repo (see the phase reports for the bots' rules). `reports/`, `tools/` and `build/` contain a
 `.gdignore`, so Godot neither imports nor exports them (`build/.gdignore` is tracked, the rest of

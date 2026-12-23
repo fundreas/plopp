@@ -319,11 +319,14 @@ func _test_routed_swipe() -> void:
 ## The sound switch in the menu mutes everything, is kept in the save and is applied
 ## when the menu opens. Leaves the sound on.
 func _test_sound_switch() -> void:
-	var button: Button = _scene_node("%SoundButton")
-	_check(button.get_global_rect().size.y >= 96.0, "sound switch is big enough to tap")
-	_check_eq([button.text, SoundManager.muted], ["Ton: an", false], "sound on at first")
+	var button: SoundButton = _scene_node("%SoundButton")
+	var button_size := button.get_global_rect().size
+	_check(minf(button_size.x, button_size.y) >= 96.0, "sound switch is big enough to tap")
+	_check_eq([button.muted, SoundManager.muted], [false, false], "sound on at first")
 	await _tap_button("%SoundButton")
-	_check_eq([button.text, SoundManager.muted], ["Ton: aus", true], "tap: sound off")
+	_check_eq(
+		[button.muted, SoundManager.muted], [true, true], "tap: sound off, icon struck through"
+	)
 	_check(AudioServer.is_bus_mute(0), "the master bus is muted")
 	SaveManager.reload()
 	_check(SaveManager.muted(), "off is kept in the save")
@@ -331,7 +334,8 @@ func _test_sound_switch() -> void:
 	get_tree().change_scene_to_file(GameState.MENU_SCENE)
 	await get_tree().process_frame
 	_check(await _wait_for_scene("MainMenu"), "menu shown again")
-	_check(SoundManager.muted, "the menu applies the saved switch")
+	button = _scene_node("%SoundButton")
+	_check(SoundManager.muted and button.muted, "the menu applies the saved switch")
 	await _tap_button("%SoundButton")
 	_check(not SoundManager.muted and not AudioServer.is_bus_mute(0), "tap again: sound on")
 	_check(not SaveManager.muted(), "on is saved")
