@@ -222,6 +222,12 @@ func _test_nothing_to_lose() -> void:
 	_check(not pause_button.visible, "no pause button while practising")
 	game.pause()
 	_check(not game.get_tree().paused, "practice does not pause")
+	SoundManager.set_away(true)
+	_check(not game.get_tree().paused, "leaving the page in practice does not pause")
+	_check(not game.get_node("%PauseMenu").visible, "and opens no dialog")
+	SoundManager.set_away(false)
+	game.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	_check(not game.get_tree().paused, "nor does losing the focus")
 	var time := game.time_left
 	_run(tutorial, 5.0)
 	_check_eq(game.time_left, time, "no clock")

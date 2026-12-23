@@ -133,6 +133,11 @@ check_web_export() {
 		echo ">> the Web build lacks the home screen app parts (standalone, install script)"
 		ok=1
 	fi
+	# A hidden page runs no frames: the page itself silences the audio context.
+	if ! grep -q 'window.ploppAudio' build/web/index.html; then
+		echo ">> the Web build lacks the script that silences a hidden page"
+		ok=1
+	fi
 	return $ok
 }
 

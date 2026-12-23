@@ -31,7 +31,12 @@ to Web, hosted statically.
   (cache first: a new deploy arrives one start late; a local test server needs a fresh port after
   each export), icons from the project icon `assets/ui/icon.svg`. The preset's `html/head_include`
   holds the Apple meta tags and a script that keeps Chrome's `beforeinstallprompt` event as
-  `window.ploppInstall`.
+  `window.ploppInstall`, and one that silences a hidden page: a hidden page runs no frames, so
+  it wraps the `AudioContext` constructor (the engine's contexts end up in `window.ploppAudio`),
+  `suspend()`s them on `visibilitychange`/`pagehide` and `resume()`s them when visible again
+  (`pageshow`), or on the next touch, click or key if the browser refused (iOS). Never pause and
+  resume the music stream for this: in the Web build `stream_paused = false` on a playing
+  sample starts a second copy.
 
 ## Checks
 
@@ -144,6 +149,13 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
   (pushed again on every back; removed with `history.back()` when the round's scene leaves),
   natively `quit_on_go_back = false` and `NOTIFICATION_WM_GO_BACK_REQUEST`, Escape
   (`ui_cancel`, which also closes the dialog). All of them emit `requested`.
+- Leaving the page or app (screen off, other app or tab): `SoundManager.set_away(true/false)`
+  is the one entry point (in the browser a `visibilitychange`/`pagehide`/`pageshow` callback,
+  natively `NOTIFICATION_APPLICATION_PAUSED`/`RESUMED`; tests call it). Away it mutes the master
+  bus (`away`, `is_music_playing()` is false) and emits `left` once, which `Game` connects to
+  `pause()` (so nothing happens in practice, after the end or outside a round). Back, the
+  sound comes back and the dialog stays open. Outside a browser `Game` also pauses on
+  `NOTIFICATION_APPLICATION_FOCUS_OUT` (sound stays).
 - `Style` (`scripts/style.gd`): shared colours, rounded panel style boxes, outlined text and the
   thumb symbol; HUD, hints, pimples and tutorial use it. No image files for any of it.
 - Pacing: a round starts with `LevelData.pimples_at_start` (1); a new pimple comes when fewer

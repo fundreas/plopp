@@ -147,6 +147,7 @@ func _ready() -> void:
 	_pause_button.visible = not practice
 	_pause_button.pressed.connect(pause)
 	_pause_menu.requested.connect(pause)
+	SoundManager.left.connect(pause)
 	if not practice:
 		_pause_menu.watch_back()
 	_update_hud()
@@ -185,8 +186,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		handle_mouse_motion(motion.position)
 
 
-## Opens the pause dialog (the pause button, back navigation, Escape). Whatever the
-## fingers were doing is over: while paused the game does not see them lift.
+## Outside a browser a window without focus pauses the round too (on a phone: the
+## notification shade, a call); a browser tab pauses when it is hidden (SoundManager).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and not OS.has_feature("web") and is_node_ready():
+		pause()
+
+
+## Opens the pause dialog (the pause button, back navigation, Escape, leaving the
+## page or app). Whatever the fingers were doing is over: while paused the game does
+## not see them lift.
 func pause() -> void:
 	if practice or ended or _pause_menu.visible:
 		return

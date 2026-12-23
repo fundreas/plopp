@@ -400,6 +400,8 @@ func _test_pause() -> void:
 		await get_tree().process_frame
 	_check(game.time_left < time_left, "the clock runs again")
 
+	await _test_leave_round(game, menu)
+
 	# What the browser's or phone's back navigation and Escape do.
 	menu.requested.emit()
 	_check(menu.visible and get_tree().paused, "back: the pause dialog instead of leaving")
@@ -409,6 +411,68 @@ func _test_pause() -> void:
 	await _tap_button("%PauseMenu/%MenuButton")
 
 
+## Leaving the page or app during a round (the entry point the browser's and the
+## phone's events call): the pause dialog opens at once, the clock stands still and
+## nothing is audible until the page is back; then the dialog stays open. Leaves the
+## round running.
+func _test_leave_round(game: Game, menu: PauseMenu) -> void:
+	_check(not menu.visible and not get_tree().paused, "before leaving: the round runs")
+	var left := [0]
+	var count_left := func() -> void: left[0] += 1
+	SoundManager.left.connect(count_left)
+	SoundManager.set_away(true)
+	_check(menu.visible and get_tree().paused, "page left: dialog open, round paused")
+	_check(not SoundManager.is_music_playing() and AudioServer.is_bus_mute(0), "page left: silent")
+	var time_left := game.time_left
+	for i in 5:
+		await get_tree().process_frame
+	_check_eq(game.time_left, time_left, "page left: the clock stands still")
+	SoundManager.set_away(true)
+	_check_eq(left[0], 1, "left twice: one pause")
+	SoundManager.set_away(false)
+	_check(menu.visible and get_tree().paused, "back on the page: the dialog is still open")
+	_check(SoundManager.is_music_playing() and not AudioServer.is_bus_mute(0), "back: audible")
+	SoundManager.set_away(true)
+	_check(menu.visible and get_tree().paused, "left while the dialog is open: still open")
+	SoundManager.set_away(false)
+	_check_eq(left[0], 2, "and that was a second leave")
+	SoundManager.left.disconnect(count_left)
+	await _tap_button("%PauseMenu/%ResumeButton")
+	_check(not menu.visible and not get_tree().paused, "Weiter after leaving: the round goes on")
+
+	# The phone's own events: the app in the background, a window without focus.
+	SoundManager.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	_check(SoundManager.away and menu.visible, "app paused: away, dialog open")
+	SoundManager.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	_check(not SoundManager.away and menu.visible, "app resumed: back, dialog still open")
+	await _tap_button("%PauseMenu/%ResumeButton")
+	game.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	_check(menu.visible and get_tree().paused, "focus lost (not in a browser): paused")
+	_check(not SoundManager.away, "focus lost: the sound stays")
+	await _tap_button("%PauseMenu/%ResumeButton")
+	_check(not menu.visible and not get_tree().paused, "the round runs again")
+
+
+## Leaving the page outside a round only silences it: the scene stays as it is.
+func _test_leave_outside_round(scene_name: String) -> void:
+	var scene := get_tree().current_scene
+	SoundManager.set_away(true)
+	_check(not get_tree().paused, "%s left: nothing pauses" % scene_name)
+	_check(AudioServer.is_bus_mute(0), "%s left: silent" % scene_name)
+	if SoundManager.has_sound("music"):
+		_check(not SoundManager.is_music_playing(), "%s left: no music" % scene_name)
+	SoundManager.set_away(true)
+	for i in 3:
+		await get_tree().process_frame
+	SoundManager.set_away(false)
+	_check_eq(get_tree().current_scene, scene, "%s left and back: same scene" % scene_name)
+	_check(
+		not get_tree().paused and not AudioServer.is_bus_mute(0), "%s back: audible" % scene_name
+	)
+	if SoundManager.has_sound("music"):
+		_check(SoundManager.is_music_playing(), "%s back: the music again" % scene_name)
+
+
 ## Menu, level select and result buttons are pressed with real touch events, some
 ## with real mouse clicks (both have to work).
 func _test_flow() -> void:
@@ -416,10 +480,13 @@ func _test_flow() -> void:
 	get_tree().change_scene_to_file(GameState.MENU_SCENE)
 	_check(await _wait_for_scene("MainMenu"), "menu shown")
 	await _test_sound_switch()
+	await _test_leave_outside_round("menu")
 	await _tap_button("%PlayButton")
 	_check(await _wait_for_scene("Tutorial"), "first Spielen opens the tutorial")
+	await _test_leave_outside_round("tutorial")
 	await _tap_button("%SkipButton")
 	_check(await _wait_for_scene("LevelSelect"), "Überspringen opens the level select")
+	await _test_leave_outside_round("level select")
 	_check(SaveManager.tutorial_seen(), "skipped: seen")
 	var back_button: LevelButton = _scene_node("%LevelButtons/Level_back")
 	_check(back_button.disabled and back_button.locked, "Rücken locked at the start")
@@ -438,7 +505,12 @@ func _test_flow() -> void:
 	await _tap_button("%LevelButtons/Level_face")
 	_check(await _wait_for_scene("Game"), "Gesicht starts a new game")
 	await _end_current_game(Game.EndReason.DONE, 0)
+	var ended_menu: PauseMenu = _scene_node("%PauseMenu")
+	SoundManager.set_away(true)
+	_check(not ended_menu.visible and not get_tree().paused, "left after the end: no pause")
+	SoundManager.set_away(false)
 	_check(await _wait_for_scene("Result"), "game ends on the result screen")
+	await _test_leave_outside_round("result")
 	_check_eq(_scene_node("%Title").text, "Das war nix!", "result title with 0 stars")
 	_check(not _scene_node("%NextButton").visible, "no Weiter while Rücken is locked")
 
