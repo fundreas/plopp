@@ -138,6 +138,11 @@ check_web_export() {
 		echo ">> the Web build lacks the script that silences a hidden page"
 		ok=1
 	fi
+	# The grip sound loops in the browser itself (the engine's loop has a gap).
+	if ! grep -q 'window.ploppLoopStart' build/web/index.html; then
+		echo ">> the Web build lacks the script that loops the grip sound seamlessly"
+		ok=1
+	fi
 	return $ok
 }
 

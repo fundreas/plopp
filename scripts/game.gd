@@ -14,6 +14,10 @@ extends Control
 ## there is room on the screen and no sooner than the level's refill delay after
 ## the last one appeared or went away.
 ##
+## While two thumbs hold a pimple the grip loop plays (SoundManager.play_grip): its
+## pitch rises with the side pressure and the progress, its volume with the pressure.
+## It stops whenever the grip ends (release, pop, crush, pause, level end).
+##
 ## With `practice` on (the tutorial) there is no clock, no score, no Aua and no
 ## end, and nothing spawns by itself.
 
@@ -193,6 +197,11 @@ func _notification(what: int) -> void:
 		pause()
 
 
+func _exit_tree() -> void:
+	if gripped() != null:
+		SoundManager.stop_grip()
+
+
 ## Opens the pause dialog (the pause button, back navigation, Escape, leaving the
 ## page or app). Whatever the fingers were doing is over: while paused the game does
 ## not see them lift.
@@ -232,6 +241,7 @@ func advance(delta: float) -> void:
 	if ended:
 		return
 	_follow_thumbs(delta)
+	_update_grip_sound()
 	_update_relief(delta)
 	_update_lone_finger(delta)
 	_update_spawning()
@@ -447,6 +457,19 @@ func _update_thumbs() -> void:
 	var travel := thumb_travel()
 	var axis := _fingers[_grip_fingers[1]] - _fingers[_grip_fingers[0]]
 	_pressed.set_travel(travel.x, travel.y, axis.angle())
+
+
+## The grip loop follows the thumbs: pitch from the mean side pressure, the motion
+## and the progress, volume from the pressure. Stopped by _clear_press().
+func _update_grip_sound() -> void:
+	var pimple := gripped()
+	if pimple == null:
+		return
+	var pressure := (pimple.pressure_left + pimple.pressure_right) / 2.0
+	SoundManager.play_grip(
+		balancing.grip_pitch(pimple.current_motion(), pressure, pimple.progress),
+		balancing.grip_volume_db(pressure)
+	)
 
 
 ## "Aaah…" and the sound `relief` a moment after a clean pop, beside it.
@@ -707,6 +730,8 @@ func _drop_input() -> void:
 ## new grip needs a finger to go down again.
 func _clear_press(pimple: Pimple = null) -> void:
 	if pimple == null or pimple == _pressed:
+		if _grip == Grip.THUMBS:
+			SoundManager.stop_grip()
 		_pressed = null
 		_grip = Grip.NONE
 		_grip_fingers = []

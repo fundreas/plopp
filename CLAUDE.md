@@ -34,7 +34,8 @@ to Web, hosted statically.
   `window.ploppInstall`, and one that silences a hidden page: a hidden page runs no frames, so
   it wraps the `AudioContext` constructor (the engine's contexts end up in `window.ploppAudio`),
   `suspend()`s them on `visibilitychange`/`pagehide` and `resume()`s them when visible again
-  (`pageshow`), or on the next touch, click or key if the browser refused (iOS). Never pause and
+  (`pageshow`), or on the next touch, click or key if the browser refused (iOS). A third
+  script makes buffer sources made while `window.ploppLoopStart` is true loop natively (grip sound). Never pause and
   resume the music stream for this: in the Web build `stream_paused = false` on a playing
   sample starts a second copy.
 
@@ -49,7 +50,7 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
   (incl. `SCRIPT`/`USER` variants) or reporting a missing resource is a failure.
 - Takes a few seconds. Extend this script when a step adds a check.
 - `tests/run_tests.gd` (launcher) → `tests/test_suite.gd` (runner) → suites `test_pimples.gd`,
-  `test_game.gd`, `test_thumbs.gd`, `test_flow.gd`, `test_tutorial.gd`, `test_install.gd`, all extending `test_base.gd` (shared helpers, `_check`). Add
+  `test_game.gd`, `test_thumbs.gd`, `test_flow.gd`, `test_tutorial.gd`, `test_install.gd`, `test_grip_sound.gd`, all extending `test_base.gd` (shared helpers, `_check`). Add
   checks to the suite that fits; a new suite goes into `SUITES` in `test_suite.gd`. gdlint caps
   files at 1000 lines and classes at 20 public methods (`Pimple` and `Game` are near it: prefer
   private helpers or read-only properties). The launcher loads the runner after the first frame on purpose: a `--script`
@@ -95,6 +96,19 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
   phase 5's `true` means 1, so older saves get the new tutorial once); broken files mean a fresh
   start. `SoundManager` (autoload): `play(name)`, silent when `assets/sounds/<name>.(ogg|wav|mp3)`
   is missing; `play_music(name)` loops one file quietly across scenes (the main menu starts `music`; a browser lets it sound from the first tap on).
+  Grip sound: while two thumbs hold a pimple, `Game.advance` calls `SoundManager.play_grip(pitch,
+  volume_db)` every frame with `Balancing.grip_pitch(motion, mean side pressure, progress)` and
+  `grip_volume_db(pressure)` (values in the `Grip sound` group; squeeze and pull share one loop
+  at two base pitches). It is an effect: nothing while `effects_on` is off or `away`. It loops
+  `assets/sounds/grip.ogg`, made by `tools/make_grip_sound.py` (exactly 1 s, periodic spectrum,
+  so seamless and without rhythm; pure Python plus the system's libsndfile). `stop_grip()` comes
+  from `Game._clear_press` (release, pop, crush, pause, level end), `Game._exit_tree`, the
+  effects switch and `set_away(true)`. Runtime `pitch_scale` changes reach the Web build's
+  sample playback (the `AudioBufferSourceNode`'s `playbackRate`). The engine's Web loop is not
+  seamless (a new source from the `ended` event: a gap, and rate 1 until the next pitch change),
+  so `play_grip` sets `window.ploppLoopStart` around `play()` and the page makes that source
+  loop in the browser (`source.loop = true`, hooked on `createBufferSource`: the engine starts
+  the source later, asynchronously). The music still loops the engine's way.
   A script that quits on its own calls `SoundManager.stop_all()` and waits a moment of real
   time first (the test runner does), or Godot reports the playing streams as leaks.
 - All tuning values: `data/balancing.tres` (`Balancing`), including blackhead, deep one and boss.

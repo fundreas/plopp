@@ -100,6 +100,18 @@ enum Motion { SQUEEZE, PULL }
 @export var hint_count: int = 2
 @export var hint_delay: float = 0.3
 
+@export_group("Grip sound")
+## While two thumbs hold a pimple the loop `grip` plays. Its pitch (1: as recorded)
+## starts at the base of the pimple's motion, rises with the mean side pressure by
+## up to grip_pitch_pressure and with the progress by up to grip_pitch_progress.
+@export var grip_pitch_squeeze: float = 1.0
+@export var grip_pitch_pull: float = 0.8
+@export var grip_pitch_pressure: float = 0.6
+@export var grip_pitch_progress: float = 0.25
+## Its volume (dB) goes from quiet at no pressure to full at full pressure.
+@export var grip_volume_quiet_db: float = -24.0
+@export var grip_volume_full_db: float = -6.0
+
 @export_group("Figure")
 ## Seconds the figure breathes out after a clean pop ("Aaah").
 @export var relief_time: float = 1.2
@@ -142,3 +154,14 @@ enum Motion { SQUEEZE, PULL }
 ## Multiplier for a clean pop that follows `streak` clean pops in a row.
 func combo_multiplier(streak: int) -> float:
 	return minf(1.0 + combo_step * streak, combo_max)
+
+
+## Pitch of the grip sound for `motion`, the mean side `pressure` and the `progress` (0 to 1).
+func grip_pitch(motion: Motion, pressure: float, progress: float) -> float:
+	var base := grip_pitch_pull if motion == Motion.PULL else grip_pitch_squeeze
+	return base + grip_pitch_pressure * pressure + grip_pitch_progress * progress
+
+
+## Volume (dB) of the grip sound for the mean side `pressure` (0 to 1).
+func grip_volume_db(pressure: float) -> float:
+	return lerpf(grip_volume_quiet_db, grip_volume_full_db, clampf(pressure, 0.0, 1.0))
