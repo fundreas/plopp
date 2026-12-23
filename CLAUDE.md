@@ -154,9 +154,9 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
   the steps via "Teilen"; other browsers get no offer). "Überspringen"/"Weiter" closes it. A
   JavaScript boolean arrives in Godot as a number: ask for text (`_js_true`). Tests call
   `open(offer)`; nodes inside it are `%InstallPrompt/%InstallButton` from the menu.
-- Pause: `%PauseButton` (an `IconButton`, kind `PAUSE`, under the HUD's right end, hidden in
-  practice) and the back navigation open `PauseMenu` (`scenes/pause_menu.tscn`, last child of
-  `game.tscn`) through `Game.pause()` (drops the held grip first; nothing in practice or after
+- Pause: `%PauseButton` (an `IconButton`, kind `PAUSE`, under the HUD's right end, in
+  the tutorial too) and the back navigation open `PauseMenu` (`scenes/pause_menu.tscn`, last child of
+  `game.tscn`) through `Game.pause()` (drops the held grip first; nothing after
   the end). The dialog pauses the scene tree ("Weiter", `SoundSwitches`, "Menü") and sets
   `SoundManager.quiet` (music paused, effects stopped, none start; the music is never started
   while off or quiet, only once it may sound: a browser lets a paused start sound anyway); `PauseMenu`
@@ -169,7 +169,7 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
   is the one entry point (in the browser a `visibilitychange`/`pagehide`/`pageshow` callback,
   natively `NOTIFICATION_APPLICATION_PAUSED`/`RESUMED`; tests call it). Away it mutes the master
   bus (`away`, `is_music_playing()` is false) and emits `left` once, which `Game` connects to
-  `pause()` (so nothing happens in practice, after the end or outside a round). Back, the
+  `pause()` (so nothing happens after the end or outside a round or the tutorial). Back, the
   sound comes back and the dialog stays open. Outside a browser `Game` also pauses on
   `NOTIFICATION_APPLICATION_FOCUS_OUT` (sound stays).
 - `Style` (`scripts/style.gd`): shared colours, rounded panel style boxes, outlined text and the
@@ -182,7 +182,9 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
   `Game.practice = true` (no clock, score, Aua, end, spawning or HUD) and places frozen pimples
   (`Pimple.frozen`) itself; `Tutorial.advance(delta)` drives game and steps like `Game.advance`.
   Step 5 (mistakes) holds its pimple's progress until the lopsided and then the too hard reaction
-  were each seen for `SEE_TIME` while the irritation rose.
+  were each seen for `SEE_TIME` while the irritation rose. Its buttons are `IconButton`s:
+  `%HomeButton` (house: marks it seen, back to the menu), `%NextButton` (arrow), and the game's
+  pause button with the same dialog (its "Menü" marks the tutorial seen as well).
 - Pimple types are one class (`Pimple.kind`: `SQUEEZE`, `PULL`, `BLACKHEAD`, `DEEP`, `BOSS`), not
   subclasses. Signals: `popped(clean)`, `failed(reason)` (blackhead only), `burst`, `crushed`,
   `irritated` (past the clean threshold: the combo breaks), `hurt(amount)` (irritation rise; the

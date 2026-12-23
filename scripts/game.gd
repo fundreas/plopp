@@ -148,12 +148,10 @@ func _ready() -> void:
 		_queue = level.spawn_order(_rng)
 	_character.setup(level, balancing, _rng)
 	_hud.visible = not practice
-	_pause_button.visible = not practice
 	_pause_button.pressed.connect(pause)
 	_pause_menu.requested.connect(pause)
 	SoundManager.left.connect(pause)
-	if not practice:
-		_pause_menu.watch_back()
+	_pause_menu.watch_back()
 	_update_hud()
 
 
@@ -206,7 +204,7 @@ func _exit_tree() -> void:
 ## page or app). Whatever the fingers were doing is over: while paused the game does
 ## not see them lift.
 func pause() -> void:
-	if practice or ended or _pause_menu.visible:
+	if ended or _pause_menu.visible:
 		return
 	_drop_input()
 	_pause_menu.open()

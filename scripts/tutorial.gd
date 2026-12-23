@@ -5,9 +5,10 @@ extends Control
 ## the game. Each step shows one or two short sentences in the panel at the top and,
 ## where there is something to do, two ghost thumbs that show the motion; it goes
 ## on as soon as the player has done it. Steps without anything to do, and every
-## step for a mouse player (who cannot work pimples), show "Weiter". "Überspringen"
-## is always there. Finishing or skipping marks it seen in the save file and opens
-## the level select.
+## step for a mouse player (who cannot work pimples), show the arrow button to go
+## on. The house button (back to the menu) and the game's pause button are always
+## there. Finishing or leaving marks it seen in the save file; finishing opens the
+## level select.
 ##
 ## Like the Game it has no clock of its own: _process() calls advance().
 
@@ -83,7 +84,7 @@ var _text: String = ""
 
 @onready var _text_label: Label = %TextLabel
 @onready var _overlay: Control = %Overlay
-@onready var _skip_button: Button = %SkipButton
+@onready var _home_button: Button = %HomeButton
 @onready var _next_button: Button = %NextButton
 
 
@@ -96,7 +97,11 @@ func _ready() -> void:
 	move_child(game, 0)
 	game.set_process(false)
 	_overlay.draw.connect(_draw_overlay)
-	_skip_button.pressed.connect(GameState.finish_tutorial)
+	_home_button.pressed.connect(_to_menu)
+	# "Menü" in the pause dialog leaves the same way.
+	(game.get_node("%PauseMenu/%MenuButton") as Button).pressed.connect(
+		SaveManager.set_tutorial_seen
+	)
 	_next_button.pressed.connect(_on_next_pressed)
 	_enter(Step.RIPENESS)
 
@@ -142,7 +147,7 @@ func text() -> String:
 	return _text
 
 
-## Goes to the next step, or ends after the last ("Weiter", "Los geht's!").
+## Goes to the next step, or ends after the last (the arrow button).
 func next() -> void:
 	if step == Step.DONE:
 		GameState.finish_tutorial()
@@ -150,11 +155,18 @@ func next() -> void:
 		_enter((step + 1) as Step)
 
 
+## The house: back to the menu. The tutorial counts as seen, so "Spielen" goes on
+## to the levels ("So geht's" shows it again).
+func _to_menu() -> void:
+	SaveManager.set_tutorial_seen()
+	GameState.go_to_menu()
+
+
 func _on_next_pressed() -> void:
 	next()
 
 
-## "Weiter" shows where there is nothing to do, and always for the mouse (it
+## The arrow shows where there is nothing to do, and always for the mouse (it
 ## cannot work the pimples). On a phone step 1 waits until the pimple has ripened.
 func _shows_next() -> bool:
 	match step:
@@ -169,7 +181,6 @@ func _enter(new_step: Step) -> void:
 	step = new_step
 	_step_time = 0.0
 	_row = []
-	_next_button.text = "Los geht's!" if step == Step.DONE else "Weiter"
 	match step:
 		Step.RIPENESS:
 			_clear()

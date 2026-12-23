@@ -1,10 +1,11 @@
 class_name IconButton
 extends Button
 ## A button with a drawn icon instead of text: a speaker (music), a screaming face
-## (effects: pops, ouches, screams) or two bars (pause). `crossed` strikes the icon
+## (effects: pops, ouches, screams), two bars (pause), a house (to the menu) or an
+## arrow to the right (on to the next step). `crossed` strikes the icon
 ## through, for a switch that is off. Drawn by code like the rest of the UI.
 
-enum Kind { MUSIC, EFFECTS, PAUSE }
+enum Kind { MUSIC, EFFECTS, PAUSE, HOME, NEXT }
 
 ## The icon's share of the button's shorter side.
 const ICON_SHARE := 0.53
@@ -34,6 +35,10 @@ func _draw() -> void:
 			_draw_shout()
 		Kind.PAUSE:
 			_draw_bars()
+		Kind.HOME:
+			_draw_house()
+		Kind.NEXT:
+			_draw_arrow()
 	if crossed:
 		var from := _at(2, 4)
 		var to := _at(62, 60)
@@ -51,6 +56,27 @@ func _draw_bars() -> void:
 		var bar := Rect2(_at(x, 8), Vector2(14, 48) * _unit)
 		draw_rect(bar.grow(3.0 * _unit), Style.OUTLINE)
 		draw_rect(bar, Style.CREAM)
+
+
+func _draw_house() -> void:
+	_draw_shape(
+		[_at(32, 4), _at(62, 31), _at(52, 31), _at(52, 58), _at(12, 58), _at(12, 31), _at(2, 31)]
+	)
+	draw_rect(Rect2(_at(26, 38), Vector2(12, 20) * _unit), Style.OUTLINE)
+
+
+func _draw_arrow() -> void:
+	_draw_shape(
+		[_at(3, 23), _at(33, 23), _at(33, 7), _at(61, 32), _at(33, 57), _at(33, 41), _at(3, 41)]
+	)
+
+
+## A cream shape with the dark outline around it.
+func _draw_shape(points: PackedVector2Array) -> void:
+	draw_colored_polygon(points, Style.CREAM)
+	points.append(points[0])
+	points.append(points[1])
+	draw_polyline(points, Style.OUTLINE, 4.0 * _unit, true)
 
 
 func _draw_speaker() -> void:
