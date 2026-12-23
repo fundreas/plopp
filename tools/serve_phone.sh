@@ -52,21 +52,55 @@ fi
 echo
 echo "On the phone (same Wi-Fi): https://${LAN_IP:-<IP of this computer>}:$PORT"
 echo "The browser warns about the certificate once: Advanced -> Proceed."
+echo "It has to be https; an address typed with http is sent on to https."
 echo "Stop with Ctrl+C."
 exec python3 - "$PORT" "$CERT_DIR" <<'PY'
 import functools
 import http.server
+import socket
 import ssl
 import sys
 
 port, cert_dir = int(sys.argv[1]), sys.argv[2]
-handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory="build/web")
-server = http.server.ThreadingHTTPServer(("0.0.0.0", port), handler)
 context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
 context.load_cert_chain(f"{cert_dir}/cert.pem", f"{cert_dir}/key.pem")
-server.socket = context.wrap_socket(server.socket, server_side=True)
+
+
+class Server(http.server.ThreadingHTTPServer):
+    """https, and on the same port a redirect for whoever asks over plain http."""
+
+    daemon_threads = True
+
+    def finish_request(self, request, client_address):
+        try:
+            request.settimeout(10)
+            first = request.recv(1, socket.MSG_PEEK)
+            if first == b"\x16":  # a TLS handshake
+                request = context.wrap_socket(request, server_side=True)
+                request.settimeout(None)
+                super().finish_request(request, client_address)
+                request.close()
+            elif first:
+                self.redirect(request)
+        except (OSError, ssl.SSLError):
+            pass  # e.g. the browser hung up at its certificate warning
+
+    def redirect(self, request):
+        text = request.recv(4096).decode("latin-1")
+        lines = text.split("\r\n")
+        target = lines[0].split(" ")[1] if len(lines[0].split(" ")) > 1 else "/"
+        host = next((l[5:].strip() for l in lines if l.lower().startswith("host:")), "")
+        if ":" not in host:
+            host = f"{host or 'localhost'}:{port}"
+        request.sendall(
+            f"HTTP/1.1 301 Moved Permanently\r\nLocation: https://{host}{target}\r\n"
+            "Content-Length: 0\r\nConnection: close\r\n\r\n".encode("latin-1")
+        )
+
+
+handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory="build/web")
 try:
-    server.serve_forever()
+    Server(("0.0.0.0", port), handler).serve_forever()
 except KeyboardInterrupt:
     pass
 PY

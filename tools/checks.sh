@@ -86,7 +86,7 @@ check_import() {
 }
 
 check_main_scene() {
-	run_godot main_scene --headless --path . --quit-after 120
+	run_godot main_scene --headless --path . --script res://tests/run_main_scene.gd
 }
 
 check_logic_tests() {
@@ -116,7 +116,9 @@ check_web_export() {
 	[[ -f build/.gdignore ]] || : >build/.gdignore
 	run_godot web_export --headless --path . --export-release "Web" build/web/index.html || return 1
 	local ok=0
-	for f in index.html index.wasm index.pck index.js; do
+	# The last three make the build installable on a phone's home screen.
+	for f in index.html index.wasm index.pck index.js \
+		index.manifest.json index.service.worker.js index.apple-touch-icon.png; do
 		if [[ -s "build/web/$f" ]]; then
 			echo "build/web/$f: $(stat -c %s "build/web/$f") bytes"
 		else
@@ -124,6 +126,12 @@ check_web_export() {
 			ok=1
 		fi
 	done
+	# Opened from the home screen the game has no address bar or browser buttons.
+	if ! grep -q '"display":"standalone"' build/web/index.manifest.json ||
+		! grep -q 'apple-mobile-web-app-capable' build/web/index.html; then
+		echo ">> the Web build does not ask for standalone display (home screen app)"
+		ok=1
+	fi
 	return $ok
 }
 

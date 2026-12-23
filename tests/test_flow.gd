@@ -323,13 +323,16 @@ func _test_sound_switch() -> void:
 	var button_size := button.get_global_rect().size
 	_check(minf(button_size.x, button_size.y) >= 96.0, "sound switch is big enough to tap")
 	_check_eq([button.muted, SoundManager.muted], [false, false], "sound on at first")
+	_check(SoundManager.is_music_playing(), "the music plays from the menu on")
 	await _tap_button("%SoundButton")
 	_check_eq(
 		[button.muted, SoundManager.muted], [true, true], "tap: sound off, icon struck through"
 	)
 	_check(AudioServer.is_bus_mute(0), "the master bus is muted")
 	SaveManager.reload()
-	_check(SaveManager.muted(), "off is kept in the save")
+	_check(not SaveManager.sound_on(), "off is kept in the save")
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(TEST_SAVE_PATH))
+	_check(data is Dictionary and data.get("sound") == false, "file has sound false")
 	SoundManager.muted = false
 	get_tree().change_scene_to_file(GameState.MENU_SCENE)
 	await get_tree().process_frame
@@ -338,7 +341,7 @@ func _test_sound_switch() -> void:
 	_check(SoundManager.muted and button.muted, "the menu applies the saved switch")
 	await _tap_button("%SoundButton")
 	_check(not SoundManager.muted and not AudioServer.is_bus_mute(0), "tap again: sound on")
-	_check(not SaveManager.muted(), "on is saved")
+	_check(SaveManager.sound_on(), "on is saved")
 
 
 ## Menu, level select and result buttons are pressed with real touch events, some
