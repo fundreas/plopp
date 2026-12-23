@@ -99,7 +99,8 @@ Der `SoundManager` spielt diese Namen ab:
 | `scream` | ein Finger auf einer wunden Stelle: die Figur schreit „AUAAA!“ (eine längere, laute Aufnahme passt hier) |
 | `fail` | Level ohne Stern beendet oder Figur geflüchtet |
 | `win` | Level mit mindestens einem Stern geschafft |
-| `music` | Hintergrundmusik: startet mit „Spielen“, läuft leise in Schleife über alle Bildschirme |
+| `music` | Hintergrundmusik: startet im Hauptmenü (beim allerersten Start erst nach dem Intro), läuft leise in Schleife über alle Bildschirme |
+| `intro_1` … `intro_5` | die gesprochenen Sprachnachrichten des Intros, eine je Karte (siehe unten) |
 | `grip` | Schleife, solange zwei Daumen einen Pickel halten: ein Zischen (wie Tropfen auf einer heißen Platte), anfangs fast unhörbar, je weiter der Pickel ist, desto lauter (lässt man locker, wird es leiser); stoppt beim Loslassen, Plopp, Zerquetschen, Pause und Levelende |
 
 Datei als `sounds/<name>.ogg`, `.wav` oder `.mp3` ablegen, z. B. `sounds/pop.ogg`. Fehlt eine
@@ -118,6 +119,7 @@ Sie wurden nur zugeschnitten, in der Lautstärke angeglichen und nach OGG umgewa
 | `win.ogg` | „Win sound effect“, https://opengameart.org/content/win-sound-effect |
 | `fail.ogg` | „Game Over Trumpet SFX“, https://opengameart.org/content/game-over-trumpet-sfx |
 | `music.ogg` | „Cozy Puzzle In-Game 2“, https://opengameart.org/node/185146 |
+| `intro_1.ogg` … `intro_5.ogg` | eigene Sprachnachrichten (`apf-memos/plopp_memo_1.mp4` … `_5.mp4`, nicht im Repo), mit `tools/make_intro_sounds.sh` umgewandelt |
 | `grip.ogg` | „Steam release sounds“ (`steam_hisses.zip`), https://opengameart.org/content/steam-release-sounds, mit `tools/make_grip_sound.py` zu einem gleichmäßigen Zischen verstreut |
 
 `relief` fehlt noch (kein passendes freies „Aaah“ gefunden): eine eigene Aufnahme als
@@ -129,3 +131,30 @@ Sie wurden nur zugeschnitten, in der Lautstärke angeglichen und nach OGG umgewa
 Geräusch sein und **nahtlos** schleifbar: Ende und Anfang müssen ohne Knacken aneinanderpassen.
 Die Lautstärke steht in `data/balancing.tres` (Gruppe *Grip sound*). Die mitgelieferte Datei
 erzeugt `tools/make_grip_sound.py` aus der Aufnahme (braucht numpy und soundfile).
+
+### Das Intro (`intro_1` … `intro_5`)
+
+Beim allerersten Start (nach dem Angebot, das Spiel auf den Home-Bildschirm zu legen) spielt
+das Intro: fünf Karten, jede spricht ihre Nachricht `intro_<n>` von selbst, Karte 1 also
+`intro_1`. Danach erscheinen zwei Buttons, Nochmal (Kreispfeil) und Weiter (Pfeil); Weiter
+auf Karte 5 führt ins Menü, dann startet die Musik. Das Intro kommt auf diesem Gerät nur
+einmal (im Browser der localStorage-Eintrag `intro_seen`, sonst der Schlüssel `intro_seen` im
+Spielstand).
+
+Die Buttons erscheinen, wenn die Datei zu Ende ist (Länge plus 0,3 s): Eine neue Aufnahme darf
+beliebig lang sein. Ersetzen:
+
+1. Die Aufnahmen als `plopp_memo_1.mp4` … `plopp_memo_5.mp4` (AAC in MP4, wie sie das Handy
+   aufnimmt) nach `apf-memos/` legen.
+2. `tools/make_intro_sounds.sh` laufen lassen (braucht GStreamer `gst-launch-1.0` mit den
+   Plugins *base*, *good* und *libav*, dazu python3). Es schneidet Stille an Anfang und Ende
+   ab, bringt alle fünf auf dieselbe Lautstärke (deutlich über der Musik) und schreibt
+   `sounds/intro_1.ogg` … `intro_5.ogg`.
+
+Eine fertige Datei geht auch direkt: als `sounds/intro_<n>.ogg` (oder `.wav`, `.mp3`) ablegen,
+Mono und gleich laut wie die anderen. Fehlt eine Datei, bleibt die Karte stumm und zeigt die
+Buttons nach 1,5 s.
+
+Zum Ausprobieren das Intro ohne Spielstand starten: `godot --path . res://scenes/intro.tscn`.
+Im Spiel kommt es wieder, wenn der Spielstand gelöscht ist (im Browser die Website-Daten
+löschen).

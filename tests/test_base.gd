@@ -299,10 +299,15 @@ func _effect_texts(game: Game) -> Array[String]:
 	return texts
 
 
-func reset_save() -> void:
+## Deletes the test save. The intro counts as seen for this run unless `intro_seen`
+## is false (first-start tests), so the menu stays the menu; nothing is written, the
+## file stays missing.
+func reset_save(intro_seen: bool = true) -> void:
 	if FileAccess.file_exists(TEST_SAVE_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE_PATH))
 	SaveManager.reload()
+	if intro_seen:
+		SaveManager.set_intro_seen(false)
 
 
 ## Spawns a ripe pimple of `kind`, works it (clean or irritated) and returns the

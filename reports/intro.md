@@ -2,17 +2,22 @@
 
 ## Progress
 
-Status: done
+Status: done (step 2)
 
-- [x] Memos converted (`tools/make_intro_sounds.sh`), `apf-memos/` ignored, `.gdignore`s
-- [x] `IconButton` kinds `REPLAY` and `PLAY`
-- [x] `Intro` scene and script (cards, memo timer, buttons, cross-fade)
-- [x] Card drawings 1 to 5 (shared standing figure)
-- [x] `tests/test_intro.gd` (115 checks)
-- [x] Screenshots of all five cards (`tools/intro_screenshots.gd`), drawings improved
-- [x] Exit checks: `tools/checks.sh` all passed, 1730 checks, 0 failed
+Step 1: done (1730 checks, see its report below).
 
-Now: finished; report below
+Step 2:
+
+- [x] `SaveManager.intro_seen()` / `set_intro_seen()` (localStorage / save key `intro_seen`)
+- [x] Start flow: menu → install offer → intro → menu with music (`GameState.show_intro`/`finish_intro`)
+- [x] Intro stands still while `SoundManager.away` (outside a browser)
+- [x] Tests: `reset_save()` marks the intro seen, flow tests of first and second start
+- [x] `tools/screenshots.gd` marks it seen
+- [x] Docs: `CLAUDE.md`, `assets/README.md`
+- [x] Exit checks: `tools/checks.sh` all passed, 1799 checks, 0 failed
+- [x] Browser check (headless Chromium, fresh profile, local port 8743): first start and reload as intended
+
+Now: finished; step 2 report at the end
 
 ## Report for step 1
 
@@ -301,3 +306,174 @@ Nothing was committed: this worker session may not commit (the guard refuses it)
 above are the ones to commit for step 1, by path. The grip-sound changes in the tree
 (`CLAUDE.md`, `assets/README.md`, `assets/sounds/grip.ogg`, `scripts/game.gd`,
 `scripts/resources/balancing.gd`, `tools/make_grip_sound.py`) are not part of this step.
+
+## Report for step 2
+
+Step 2 of `INTRO_PLAN.md` (section 4): the intro is wired into the start of the game.
+
+### What was built
+
+- **`SaveManager.intro_seen()` / `set_intro_seen(keep := true)`** (constant `INTRO_SEEN`):
+  - in the browser it is the localStorage entry `intro_seen` = `"true"`; elsewhere it is the
+    key `intro_seen` in `user://save.json`, where only `true` counts;
+  - the value is also held in memory for the run. With localStorage off (private mode) the
+    intro plays once per start, not in a loop: the menu it leads back to already knows it was
+    seen;
+  - `set_intro_seen(false)` only notes it for the run and writes nothing. `reset_save()` and
+    `tools/screenshots.gd` use it;
+  - `_write()` stores the key as well, so later writes (a result, the switches, the tutorial)
+    keep it.
+- **`GameState.show_intro()`** creates the intro scene, connects its `finished` to
+  **`finish_intro()`** (note it seen, then `go_to_menu()`), and changes to it with
+  `change_scene_to_node`. The intro scene does not connect this itself, so the intro opened
+  on its own (tests, `tools/intro_screenshots.gd`, `godot --path . res://scenes/intro.tscn`)
+  still ends nowhere and writes nothing.
+- **`MainMenu._ready`**, while the intro is not seen:
+  - it starts no music. The music is never started, so there is nothing to pause;
+  - if the install offer shows, `InstallPrompt.closed` (one shot) leads to `show_intro()`.
+    That covers "Überspringen", iOS "Weiter" and the browser's dialog answer;
+  - otherwise it calls `show_intro()` deferred.
+
+  Once the intro has been seen, the menu does what it did before (`play_music("music")`). The
+  offer still comes only once per start (`InstallPrompt.asked`), so it does not show again
+  after the intro.
+- **`Intro.advance`** outside a browser, while `SoundManager.away` is set: it sets the memo
+  player's `stream_paused` (only when that changes) and returns, so the timer, the buttons'
+  pop and the cards all stand still. When the app is back, the memo goes on where it was and
+  keeps its full length. In the browser nothing changes (`stream_paused = false` would start a
+  second copy there, and a hidden page runs no frames anyway).
+- **`InstallPrompt.start_offer`** (static, -1 = ask the browser, `detect()`): tests set which
+  offer the next start shows. Without it, the "offer before the intro" order could not be
+  tested natively, because `detect()` always says NONE outside a browser.
+- **`tests/run_main_scene.gd`** now calls `unload_current_scene()` before quitting. On this
+  machine the real save has no `intro_seen` yet, so the headless main-scene check now starts
+  the intro, and its `%MemoPlayer` is not one of SoundManager's players. The first exit-check
+  run failed on that: "4 ObjectDB instances were leaked, 2 resources still in use". Unloading
+  the scene runs the intro's `_exit_tree`, which stops the memo. The check still starts the
+  real main scene, and the real save is still only read.
+
+### Tests
+
+- **`reset_save(intro_seen := true)`** in `test_base.gd`: the intro counts as seen for the
+  run, in memory only, so "test save starts missing" and every other existing check keep their
+  meaning. No existing check was changed.
+- **`test_flow.gd`** (+61 checks):
+  - `_test_save_intro_seen`:
+    - noted for the run only: nothing is written, and it is gone after `reload()`;
+    - `reset_save()` and `reset_save(false)`;
+    - `set_intro_seen()` writes `"intro_seen": true`, which survives a reload, a new result
+      and the tutorial;
+    - an old save without the key, `"true"`, `1`, `false` and a wrong version all mean not
+      seen; `true` means seen.
+  - `_test_first_start`: a fresh save and an iOS offer.
+    - The menu shows the offer. For 10 frames it stays the menu and the music player is not
+      playing at all.
+    - "Installieren" → "Weiter" opens the intro, and card 1 speaks by itself.
+    - All five cards come in order. No music plays during any memo or after it (the check is
+      `Music.playing`, which also catches a paused start).
+    - Before the last next it is not seen. After it comes the menu: the intro is noted as seen,
+      `is_music_playing()` is true, the offer is gone, and it stays the menu. After a reload it
+      is still seen in the file.
+  - `_test_second_start`: from that save, a new start with the offer reset goes straight to
+    the menu with music. It is still the menu after 10 frames, and "Spielen" works.
+  - `_test_first_start_without_offer`: the menu changes to the intro in the same frame, and
+    no music plays.
+- **`test_intro.gd`** (+8 checks), `_test_away`:
+  - while away, a step longer than the memo leaves the memo unfinished: it is paused and
+    `card.time` and `talk_time` do not move;
+  - back, it plays on and the card moves on by exactly one frame;
+  - the buttons come only once the full length has passed.
+- I checked that the new tests catch real faults (temporary mutations, then reverted):
+  - starting the music in the menu before the `intro_seen` check fails 12 test_flow checks;
+  - removing the `away` return in `Intro.advance` fails 6 test_intro checks.
+
+### Browser check
+
+I exported with `tools/checks.sh`, then served `build/web` with `python3 -m http.server` on
+the fresh port 8743, on localhost (a secure context). I used Playwright 1.49.1 with its
+headless Chromium (SwiftShader WebGL) and a new, empty profile, which is the same as cleared
+site data. The MCP browser needed a system Chrome, which this container does not have.
+Chromium's missing system libraries were fetched with `apt-get download` into the
+scratchpad: nothing installed, as in step 1. An init script logged every
+`AudioBufferSourceNode.start()` with its buffer length, so memos and music can be told apart
+(Godot's Web build plays samples as buffer sources).
+
+| Moment | localStorage `intro_seen` | Audio context | Sources started (length in s) |
+|---|---|---|---|
+| Loaded (first start) | none | suspended | none: card 1 under the play button |
+| Play tapped | none | running | 2.94 (memo 1) |
+| Each next on cards 1–4 | none | running | + 7.37, 8.90, 16.05, 4.17 (one each) |
+| Next on card 5 | `"true"` | running | + 128 (the music), only now |
+| Reload | `"true"` | suspended | 128 at 0.8 s: the menu at once, no memo |
+
+- Headless Chromium fires no `beforeinstallprompt` and is not iOS, so the browser offered no
+  install. That is the "no offer" path, which in a tab also means the play button (no
+  touch yet).
+- The console showed only Chrome's usual "AudioContext was not allowed to start" warnings and
+  one SwiftShader "GPU stall" performance note. There were no errors.
+- Screenshots:
+  - `reports/intro_web_first_play.png`: card 1 under the play button;
+  - `reports/intro_web_card5_buttons.png`: card 5 with replay and next;
+  - `reports/intro_web_after_intro.png`: the menu after the intro;
+  - `reports/intro_web_second_start.png`: the menu straight after the reload.
+
+### Not verified (phone)
+
+`tools/serve_phone.sh`, on a real phone with cleared site data:
+
+- install offer → "Überspringen" → card 1 speaks by itself, with no play button (the tap on
+  the offer should have started the audio context; `Intro.needs_tap()`);
+- installed and opened from the home screen → the play button on card 1;
+- the browser's install dialog (Chrome on Android): after accepting or declining, the intro;
+- leaving the app during a memo (screen off) and coming back;
+- whether the memos are audible and loud enough. I could not hear anything here.
+
+### What did not hold up / changed from the plan
+
+- **The plan says `test_intro.gd` clears the intro on purpose.** Not needed: `test_intro`
+  opens the intro scene directly, and only `GameState.show_intro()` leads `finished` to
+  `finish_intro()`. So `test_intro` keeps the default (seen), and its `_test_leaving` (back to
+  the menu) does not end up in the intro again. The first-start checks are in `test_flow`.
+- **Two additions the plan did not name**, both described above:
+  - `InstallPrompt.start_offer` (a test hook);
+  - the `run_main_scene.gd` change (an exit-check fix).
+- **Existing players** (saves or localStorage from before this step) have no `intro_seen`, so
+  they get the intro once at their next start. That follows the plan ("no key means not
+  seen"). There is no way to tell them apart from a first start.
+- **Without an install offer** the menu changes to the intro in the frame it appears (deferred call); in the browser I saw no menu flash in the screenshots, but I did not record frame by frame.
+
+### Exit checks
+
+`tools/checks.sh` after the last code edit: **all passed**, **1799 checks, 0 failed**.
+
+| Suite | Checks |
+|---|---|
+| test_pimples | 328 |
+| test_game | 650 |
+| test_thumbs | 178 |
+| test_flow | 273 (+61) |
+| test_tutorial | 156 |
+| test_install | 32 |
+| test_grip_sound | 58 |
+| test_intro | 123 (+8) |
+
+Before: 1730 (the step 1 report). The first exit-check run failed only at "Main scene starts
+and quits headless" (the leak above), with all 1799 test checks passing. After the
+`run_main_scene.gd` fix the second run passed everything, including gdlint, gdformat and the
+Web export. After that only `assets/README.md` (line wrapping) and this report changed.
+
+### Files
+
+Changed:
+
+- `scripts/autoload/save_manager.gd`, `scripts/autoload/game_state.gd`;
+- `scripts/main_menu.gd`, `scripts/install_prompt.gd`, `scripts/intro.gd`;
+- `tests/test_base.gd`, `tests/test_flow.gd`, `tests/test_intro.gd`, `tests/run_main_scene.gd`;
+- `tools/screenshots.gd`;
+- `CLAUDE.md`, `assets/README.md`, `reports/intro.md`.
+
+New: `reports/intro_web_*.png` (4 files).
+
+Nothing was committed: this worker session may not commit (the guard refuses it). The prompt
+asked for a commit by path. The files above are this step's whole change; the tree held
+nothing else at the start.

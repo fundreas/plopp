@@ -3,13 +3,15 @@ extends Control
 ## The spoken intro (INTRO_PLAN.md): five animated cards, each playing its voice memo
 ## (assets/sounds/intro_<n>) by itself. While a memo plays there are no buttons; once it
 ## is over, replay (this memo again) and next (the following card) pop in. Next on the
-## last card emits `finished` once. Started on its own for now (step 1).
+## last card emits `finished` once. The main menu starts it the very first time
+## (GameState.show_intro(), which leads `finished` to GameState.finish_intro()).
 ##
 ## No clock of its own: advance(delta) drives the memo timer, the buttons, the cross
 ## fade and the card animations. A memo is over when its length plus a short tail has
 ## passed in advance() time, not on the player's finished signal (in the Web build the
 ## sound is a browser sample). A hidden browser page runs no frames and its audio
-## stands still too, so both wait together.
+## stands still too, so both wait together. Outside a browser frames go on while the
+## app is left (SoundManager.away): then the memo pauses and nothing moves.
 
 ## Next was pressed on the last card.
 signal finished
@@ -34,7 +36,8 @@ const POP_TIME := 0.25
 var card_number: int:
 	get:
 		return _number
-## True while the card's memo is playing.
+## True while the card's memo is playing (also while it pauses outside a browser
+## because the app was left).
 var memo_playing: bool:
 	get:
 		return _phase == Phase.MEMO and _audible
@@ -142,6 +145,12 @@ func next() -> void:
 
 
 func advance(delta: float) -> void:
+	if not OS.has_feature("web"):
+		# In the browser this would start the memo a second time (CLAUDE.md).
+		if _player.stream_paused != SoundManager.away:
+			_player.stream_paused = SoundManager.away
+		if SoundManager.away:
+			return
 	var left := delta
 	if _phase == Phase.MEMO:
 		# The part of this step that still belongs to the memo moves the card while

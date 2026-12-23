@@ -6,6 +6,7 @@ func run_tests() -> void:
 	_test_save_round_trip()
 	_test_save_broken_files()
 	_test_save_tutorial_seen()
+	_test_save_intro_seen()
 	_test_unlocking()
 	await _test_routed_one_finger()
 	await _test_routed_squeeze()
@@ -14,6 +15,9 @@ func run_tests() -> void:
 	await _test_routed_mouse()
 	await _test_routed_swipe()
 	await _test_flow()
+	await _test_first_start()
+	await _test_second_start()
+	await _test_first_start_without_offer()
 
 
 func _test_save_round_trip() -> void:
@@ -130,6 +134,52 @@ func _test_save_tutorial_seen() -> void:
 		file.close()
 		SaveManager.reload()
 		_check(SaveManager.tutorial_seen(), "%s: seen" % text)
+	reset_save()
+
+
+## "intro_seen" in the save file (outside a browser; in the browser it is the
+## localStorage entry): only `true` counts. Older saves have none: the intro plays
+## once more.
+func _test_save_intro_seen() -> void:
+	reset_save(false)
+	_check(not SaveManager.intro_seen(), "fresh: intro not seen")
+	SaveManager.set_intro_seen(false)
+	_check(SaveManager.intro_seen(), "noted for this run")
+	_check(not FileAccess.file_exists(TEST_SAVE_PATH), "noted for this run: nothing written")
+	SaveManager.reload()
+	_check(not SaveManager.intro_seen(), "noted for this run: gone at the next start")
+	reset_save()
+	_check(SaveManager.intro_seen(), "reset_save: the intro counts as seen")
+	_check(not FileAccess.file_exists(TEST_SAVE_PATH), "reset_save: the test save stays missing")
+	reset_save(false)
+	_check(not SaveManager.intro_seen(), "reset_save(false): not seen")
+	SaveManager.set_intro_seen()
+	_check(SaveManager.intro_seen(), "seen once noted")
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(TEST_SAVE_PATH))
+	_check(data is Dictionary and data.get("intro_seen") == true, "file has intro_seen true")
+	SaveManager.reload()
+	_check(SaveManager.intro_seen(), "seen after reload")
+	SaveManager.record("face", 900, 1)
+	SaveManager.set_tutorial_seen()
+	SaveManager.reload()
+	_check(SaveManager.intro_seen(), "a new result and the tutorial keep it")
+	for text: String in [
+		'{"version": 1, "levels": {"face": {"best_score": 900, "best_stars": 1}}}',
+		'{"version": 1, "levels": {}, "intro_seen": "true"}',
+		'{"version": 1, "levels": {}, "intro_seen": 1}',
+		'{"version": 1, "levels": {}, "intro_seen": false}',
+		'{"version": 2, "levels": {}, "intro_seen": true}',
+	]:
+		var file := FileAccess.open(TEST_SAVE_PATH, FileAccess.WRITE)
+		file.store_string(text)
+		file.close()
+		SaveManager.reload()
+		_check(not SaveManager.intro_seen(), "%s: intro not seen" % text)
+	var file := FileAccess.open(TEST_SAVE_PATH, FileAccess.WRITE)
+	file.store_string('{"version": 1, "levels": {}, "intro_seen": true}')
+	file.close()
+	SaveManager.reload()
+	_check(SaveManager.intro_seen(), "intro_seen true: seen")
 	reset_save()
 
 
@@ -555,3 +605,91 @@ func _test_flow() -> void:
 	await _click_button("%BackButton")
 	_check(await _wait_for_scene("MainMenu"), "Zurück returns to the menu")
 	reset_save()
+
+
+## True while the music player plays at all (also paused): the music must not be
+## started during the intro, not merely paused.
+func _music_started() -> bool:
+	return (SoundManager.get_node("Music") as AudioStreamPlayer).playing
+
+
+## A new start of the app: nothing plays, the offer has its turn, the menu opens.
+## Returns whether the scene `first` shows (the menu, or the intro it changes to).
+func _new_start(offer: int, first: String = "MainMenu") -> bool:
+	SoundManager.music_on = true
+	SoundManager.effects_on = true
+	SoundManager.stop_all()
+	InstallPrompt.asked = false
+	InstallPrompt.start_offer = offer
+	GameState.go_to_menu()
+	var shown: bool = await _wait_for_scene(first)
+	InstallPrompt.start_offer = -1
+	return shown
+
+
+## The very first start in a browser tab: the install offer over the menu, then the
+## intro without music, after its last card the menu with music. The intro is
+## remembered in the save.
+func _test_first_start() -> void:
+	reset_save(false)
+	_check(SoundManager.has_sound("music"), "first start: there is music")
+	_check(await _new_start(InstallPrompt.Offer.STEPS), "first start: the menu opens")
+	_check(_scene_node("%InstallPrompt").visible, "first start: the install offer shows")
+	for i in 10:
+		await get_tree().process_frame
+	_check_eq(get_tree().current_scene.name, "MainMenu", "first start: no intro under the offer")
+	_check(not _music_started(), "first start: no music under the offer")
+	await _tap_button("%InstallPrompt/%InstallButton")
+	await _tap_button("%InstallPrompt/%InstallSkipButton")
+	_check(await _wait_for_scene("Intro"), "first start: after the offer the intro")
+	var intro := get_tree().current_scene as Intro
+	intro.set_process(false)
+	_check(intro.memo_playing, "first start: card 1 speaks by itself")
+	for number in range(1, Intro.CARDS.size() + 1):
+		var what := "first start, card %d: " % number
+		_check_eq(intro.card_number, number, what + "in order")
+		_check(not _music_started(), what + "no music while the memo plays")
+		intro.advance(intro.memo_stream.get_length() + Intro.MEMO_TAIL + Intro.POP_TIME + 0.05)
+		await get_tree().process_frame
+		_check(intro.buttons_shown, what + "the buttons after the memo")
+		_check(not _music_started(), what + "no music after the memo")
+		if number < Intro.CARDS.size():
+			await _tap_button("%NextButton")
+	_check(not SaveManager.intro_seen(), "first start: not seen before the last next")
+	await _tap_button("%NextButton")
+	_check(await _wait_for_scene("MainMenu"), "first start: the last next opens the menu")
+	_check(SaveManager.intro_seen(), "first start: the intro is noted as seen")
+	_check(SoundManager.is_music_playing(), "first start: the music starts in the menu")
+	_check(not _scene_node("%InstallPrompt").visible, "first start: the offer does not come back")
+	for i in 10:
+		await get_tree().process_frame
+	_check_eq(get_tree().current_scene.name, "MainMenu", "first start: the menu stays")
+	SaveManager.reload()
+	_check(SaveManager.intro_seen(), "first start: seen in the file")
+
+
+## Every later start (the save of the first one): straight to the menu, with music.
+func _test_second_start() -> void:
+	SaveManager.reload()
+	_check(SaveManager.intro_seen(), "second start: the save knows the intro")
+	_check(await _new_start(InstallPrompt.Offer.NONE), "second start: the menu opens")
+	_check(SoundManager.is_music_playing(), "second start: the music plays at once")
+	for i in 10:
+		await get_tree().process_frame
+	_check_eq(get_tree().current_scene.name, "MainMenu", "second start: no intro")
+	await _tap_button("%PlayButton")
+	_check(await _wait_for_scene("Tutorial"), "second start: Spielen works")
+	reset_save()
+
+
+## Without an offer (outside a browser, or started from the home screen) the intro
+## comes at once, without music.
+func _test_first_start_without_offer() -> void:
+	reset_save(false)
+	_check(await _new_start(InstallPrompt.Offer.NONE, "Intro"), "no offer: the intro at once")
+	_check(InstallPrompt.asked, "no offer: the menu gave the offer its turn first")
+	_check(not _music_started(), "no offer: no music in the intro")
+	_check_eq((get_tree().current_scene as Intro).card_number, 1, "no offer: card 1")
+	reset_save()
+	GameState.go_to_menu()
+	_check(await _wait_for_scene("MainMenu"), "no offer: back to the menu")

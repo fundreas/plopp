@@ -53,6 +53,8 @@ func _run() -> void:
 	var save_manager: Node = root.get_node("SaveManager")
 	save_manager.save_path = SAVE_PATH
 	save_manager.reload()
+	# The menu shots show the menu, not the intro of a first start.
+	save_manager.set_intro_seen(false)
 
 	_finger_layer = Node2D.new()
 	_finger_layer.z_index = 100

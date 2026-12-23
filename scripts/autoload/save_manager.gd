@@ -3,7 +3,9 @@ extends Node
 ## tutorial was seen (phases 5 and 6), stored in user://save.json (in the browser
 ## that ends up in IndexedDB):
 ##   {"version": 1, "levels": {"face": {"best_score": 2350, "best_stars": 2}},
-##    "tutorial_seen": 2}
+##    "tutorial_seen": 2, "intro_seen": true}
+## The sound switches and whether the intro was seen (INTRO_PLAN.md) are kept in the
+## browser's localStorage instead, and in the file only outside a browser.
 ## "tutorial_seen" is the version of the tutorial last seen. A missing, empty or
 ## broken file means a fresh start, without errors or warnings. Files from before
 ## phase 5 have no "tutorial_seen" (not seen); phase 5 wrote `true`, which counts
@@ -17,6 +19,8 @@ const DEFAULT_PATH := "user://save.json"
 ## The two sound switches (keys in the save file and in the browser's localStorage).
 const MUSIC := "music"
 const EFFECTS := "effects"
+## Whether the intro was played (key in the save file and in the browser's localStorage).
+const INTRO_SEEN := "intro_seen"
 ## The browser's localStorage can be switched off (private mode): then both stay on.
 const WEB_GET := (
 	"(() => { try { return localStorage.getItem('%s'); }" + " catch (e) { return null; } })()"
@@ -31,6 +35,9 @@ var _levels: Dictionary[String, Dictionary] = {}
 ## Version of the tutorial last seen (0: none).
 var _tutorial_seen: int = 0
 var _switches: Dictionary[String, bool] = {}
+## True once the intro was seen: read from the file (outside a browser) or noted in
+## this run (so private mode, with localStorage off, plays it once per start).
+var _intro_seen: bool = false
 var _loaded: bool = false
 
 
@@ -55,6 +62,29 @@ func set_tutorial_seen() -> void:
 	_ensure_loaded()
 	if _tutorial_seen < TUTORIAL_VERSION:
 		_tutorial_seen = TUTORIAL_VERSION
+		_write()
+
+
+## True once the intro was played on this device. In the browser it is the
+## localStorage entry INTRO_SEEN ("true"), elsewhere the key of that name in the save.
+func intro_seen() -> bool:
+	if OS.has_feature("web"):
+		return _intro_seen or JavaScriptBridge.eval(WEB_GET % INTRO_SEEN, true) == "true"
+	_ensure_loaded()
+	return _intro_seen
+
+
+## Notes that the intro was played. `keep` false notes it for this run only and
+## stores nothing (tests: a fresh test save stays missing).
+func set_intro_seen(keep: bool = true) -> void:
+	if not OS.has_feature("web"):
+		_ensure_loaded()
+	_intro_seen = true
+	if not keep:
+		return
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval(WEB_SET % [INTRO_SEEN, "true"], true)
+	else:
 		_write()
 
 
@@ -96,6 +126,7 @@ func reload() -> void:
 	_levels.clear()
 	_tutorial_seen = 0
 	_switches.clear()
+	_intro_seen = false
 	_loaded = false
 
 
@@ -108,6 +139,9 @@ func _ensure_loaded() -> void:
 	for key: String in [MUSIC, EFFECTS]:
 		var value: Variant = data.get(key)
 		_switches[key] = not (value is bool and not value)
+	if not OS.has_feature("web"):
+		var intro: Variant = data.get(INTRO_SEEN)
+		_intro_seen = intro is bool and intro
 	var seen: Variant = data.get("tutorial_seen")
 	_tutorial_seen = 0
 	if seen is bool and seen:
@@ -162,6 +196,7 @@ func _write() -> void:
 		"tutorial_seen": _tutorial_seen,
 		MUSIC: switch_on(MUSIC),
 		EFFECTS: switch_on(EFFECTS),
+		INTRO_SEEN: intro_seen(),
 	}
 	file.store_string(JSON.stringify(data, "\t"))
 	file.close()

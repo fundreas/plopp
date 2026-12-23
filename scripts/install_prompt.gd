@@ -38,6 +38,8 @@ const ICON_SIZE := 48.0
 ## True once the offer had its turn: it shows at the start, not at every return to
 ## the menu.
 static var asked: bool = false
+## The offer the next start shows instead of asking the browser (tests; -1: detect()).
+static var start_offer: int = -1
 
 ## What "Installieren" does (NONE: the offer is not shown).
 var offer: Offer = Offer.NONE
@@ -79,7 +81,7 @@ func _ready() -> void:
 	set_process(false)
 	if not asked:
 		asked = true
-		open(detect())
+		open(detect() if start_offer < 0 else start_offer as Offer)
 
 
 func _process(_delta: float) -> void:

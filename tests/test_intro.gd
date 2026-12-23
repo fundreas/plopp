@@ -14,6 +14,7 @@ func run_tests() -> void:
 	await _test_without_sound()
 	await _test_card_two()
 	await _test_frame_rate()
+	await _test_away()
 	await _test_leaving()
 
 
@@ -233,6 +234,29 @@ func _loose_card(number: int) -> IntroCard:
 	add_child(card)
 	card.size = IntroCard.AREA
 	return card
+
+
+## Outside a browser frames go on while the app is left: the memo pauses and its
+## timer and the card stand still until the app is back.
+func _test_away() -> void:
+	var intro := await _open_intro()
+	var player: AudioStreamPlayer = _scene_node("%MemoPlayer")
+	intro.advance(1.0)
+	var time := intro.card.time
+	var talk := intro.card.talk_time
+	SoundManager.set_away(true)
+	intro.advance(_memo_time(intro) + 5.0)
+	_check(intro.memo_playing and not intro.buttons_shown, "away: the memo is not over")
+	_check(player.stream_paused, "away: the memo pauses")
+	_check_eq([intro.card.time, intro.card.talk_time], [time, talk], "away: the card stands still")
+	SoundManager.set_away(false)
+	intro.advance(FRAME)
+	_check(player.playing and not player.stream_paused, "back: the memo goes on")
+	_check(absf(intro.card.time - time - FRAME) < 1e-4, "back: the card moves on")
+	intro.advance(_memo_time(intro) - 1.0 - 2.0 * FRAME)
+	_check(not intro.buttons_shown, "back: the memo has its full length")
+	intro.advance(2.0 * FRAME)
+	_check(intro.buttons_shown, "back: then the buttons")
 
 
 func _test_leaving() -> void:

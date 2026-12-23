@@ -2,8 +2,10 @@ extends SceneTree
 ## Starts the main scene headless, lets it run for a moment and quits (run by
 ## tools/checks.sh): godot --headless --path . --script res://tests/run_main_scene.gd
 ##
-## The menu starts the music, and whatever still plays when the engine shuts down is
-## reported as leaked: so the sounds are stopped first and get a moment of real time.
+## The menu starts the music (on a first start the intro its memo instead), and
+## whatever still plays when the engine shuts down is reported as leaked: so the scene
+## is unloaded (the intro stops its memo), the sounds are stopped and get a moment of
+## real time.
 ## Autoloads are reached through the tree: a --script main loop is compiled before
 ## they exist (see run_tests.gd).
 
@@ -23,6 +25,7 @@ func _run() -> void:
 	var failed := current_scene == null
 	if failed:
 		printerr("ERROR: the main scene did not start")
+	unload_current_scene()
 	root.get_node("SoundManager").call("stop_all")
 	await create_timer(SILENCE_TIME, true, false, true).timeout
 	quit(1 if failed else 0)

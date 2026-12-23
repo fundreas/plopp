@@ -50,7 +50,7 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
   (incl. `SCRIPT`/`USER` variants) or reporting a missing resource is a failure.
 - Takes a few seconds. Extend this script when a step adds a check.
 - `tests/run_tests.gd` (launcher) → `tests/test_suite.gd` (runner) → suites `test_pimples.gd`,
-  `test_game.gd`, `test_thumbs.gd`, `test_flow.gd`, `test_tutorial.gd`, `test_install.gd`, `test_grip_sound.gd`, all extending `test_base.gd` (shared helpers, `_check`). Add
+  `test_game.gd`, `test_thumbs.gd`, `test_flow.gd`, `test_tutorial.gd`, `test_install.gd`, `test_grip_sound.gd`, `test_intro.gd`, all extending `test_base.gd` (shared helpers, `_check`). Add
   checks to the suite that fits; a new suite goes into `SUITES` in `test_suite.gd`. gdlint caps
   files at 1000 lines and classes at 20 public methods (`Pimple` and `Game` are near it: prefer
   private helpers or read-only properties). The launcher loads the runner after the first frame on purpose: a `--script`
@@ -60,6 +60,9 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
 - Tests never touch the real save: the runner sets `SaveManager.save_path` to
   `user://test_save.json` before anything reads it, and checks that `user://save.json` is unchanged
   afterwards. Do the same in any script that ends levels (`tools/screenshots.gd` does).
+  `reset_save()` counts the intro as seen for the run (in memory, the test save stays
+  missing), so the menu stays the menu; first-start tests call `reset_save(false)`.
+  `tools/screenshots.gd` notes it the same way (`set_intro_seen(false)`).
 - Routed input: `_send_touch`/`_send_drag`/`_tap_button` in `test_base.gd` push real
   `InputEventScreenTouch`/`ScreenDrag` through `Input.parse_input_event` (window coordinates,
   `root.get_final_transform() * canvas_pos`; headless the window is 64×64 and the visible rect
@@ -88,13 +91,16 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
   balancing, last result, unlocking, scene changes ("Spielen" = `start_playing()`: the tutorial
   until it was seen, then the level select). `SaveManager` (autoload): best score/stars per
   level id and the tutorial version last seen in `user://save.json` (`{"version": 1, "levels":
-  {...}, "tutorial_seen": 2, "music": true, "effects": true}`; the two `IconButton`s of `SoundSwitches` (in the menu and the pause dialog; speaker =
+  {...}, "tutorial_seen": 2, "music": true, "effects": true, "intro_seen": true}`; the two `IconButton`s of `SoundSwitches` (in the menu and the pause dialog; speaker =
   music, screaming face = effects, struck through while off) call `SaveManager.set_switch_on`
   (in the browser the localStorage entries `music` and `effects` = `true`/`false`, elsewhere
   the save's keys of those names) and set `SoundManager.music_on` (pauses the music) and
   `effects_on` (`play()` does nothing); `SaveManager.TUTORIAL_VERSION` is 2 since phase 6; no key means 0,
-  phase 5's `true` means 1, so older saves get the new tutorial once); broken files mean a fresh
-  start. `SoundManager` (autoload): `play(name)`, silent when `assets/sounds/<name>.(ogg|wav|mp3)`
+  phase 5's `true` means 1, so older saves get the new tutorial once); `intro_seen()` /
+  `set_intro_seen()` like the switches (in the browser the localStorage entry `intro_seen` =
+  `true`, elsewhere the save's key, only `true` counts; also kept in memory for the run, so with
+  localStorage off it plays once per start; `set_intro_seen(false)` notes it for the run
+  only); broken files mean a fresh start. `SoundManager` (autoload): `play(name)`, silent when `assets/sounds/<name>.(ogg|wav|mp3)`
   is missing; `play_music(name)` loops one file quietly across scenes (the main menu starts `music`; a browser lets it sound from the first tap on).
   Grip sound: while two thumbs hold a pimple, `Game.advance` calls `SoundManager.play_grip(volume_db)`
   every frame with `Balancing.grip_volume_db(mean side pressure, progress)` (values in the
@@ -184,6 +190,22 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
   were each seen for `SEE_TIME` while the irritation rose. Its buttons are `IconButton`s:
   `%HomeButton` (house: marks it seen, back to the menu), `%NextButton` (arrow), and the game's
   pause button with the same dialog (its "Menü" marks the tutorial seen as well).
+- Intro (`INTRO_PLAN.md`; `scenes/intro.tscn`, `Intro`, cards in `scripts/intro/`, drawn by
+  code, his head is `face_neutral.svg`): five cards, each plays its memo `intro_<n>` on the
+  intro's own `%MemoPlayer` by itself; when it is over (stream length + `MEMO_TAIL` of
+  `advance()` time, not the player's signal) replay and next pop in; next on card 5 emits
+  `finished`. In a browser before any audio context runs (`Intro.needs_tap()`, opened from the
+  home screen) card 1 waits under a play button. Start flow: the main menu, while
+  `SaveManager.intro_seen()` is false, starts no music and calls `GameState.show_intro()` once
+  `InstallPrompt` emits `closed` (at once, deferred, when no offer shows); `show_intro()`
+  connects `finished` to `GameState.finish_intro()` (note it seen, back to the menu, which
+  starts the music). The music is never started during the intro, not paused. The offer shows
+  once per start (`InstallPrompt.asked`); tests pick the start's offer with
+  `InstallPrompt.start_offer`. `SoundManager.left` needs no dialog here; outside a browser
+  `Intro.advance` pauses the memo and stands still while `SoundManager.away` (in the browser a
+  hidden page runs no frames, and `stream_paused` would start a second copy). Opened directly
+  (`godot --path . res://scenes/intro.tscn`, tests, `tools/intro_screenshots.gd`) it ends
+  nowhere. New memos: `tools/make_intro_sounds.sh` (see `assets/README.md`).
 - Pimple types are one class (`Pimple.kind`: `SQUEEZE`, `PULL`, `BLACKHEAD`, `DEEP`, `BOSS`), not
   subclasses. Signals: `popped(clean)`, `failed(reason)` (blackhead only), `burst`, `crushed`,
   `irritated` (past the clean threshold: the combo breaks), `hurt(amount)` (irritation rise; the

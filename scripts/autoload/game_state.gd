@@ -7,6 +7,7 @@ const LEVEL_SELECT_SCENE := "res://scenes/level_select.tscn"
 const GAME_SCENE := "res://scenes/game.tscn"
 const RESULT_SCENE := "res://scenes/result.tscn"
 const TUTORIAL_SCENE := "res://scenes/tutorial.tscn"
+const INTRO_SCENE := "res://scenes/intro.tscn"
 # Loaded at runtime, not preloaded: a preload here would load the character images
 # while the editor is still importing them on a fresh checkout.
 const BALANCING_PATH := "res://data/balancing.tres"
@@ -89,6 +90,21 @@ func show_tutorial() -> void:
 func finish_tutorial() -> void:
 	SaveManager.set_tutorial_seen()
 	go_to_level_select()
+
+
+## The intro (INTRO_PLAN.md), the very first time: the main menu changes to it once
+## the install offer is gone. Its end leads to finish_intro().
+func show_intro() -> void:
+	var intro: Node = (load(INTRO_SCENE) as PackedScene).instantiate()
+	intro.connect(&"finished", finish_intro)
+	get_tree().change_scene_to_node(intro)
+
+
+## The intro was played to its end: remember it and go to the menu (which starts
+## the music).
+func finish_intro() -> void:
+	SaveManager.set_intro_seen()
+	go_to_menu()
 
 
 func show_result() -> void:
