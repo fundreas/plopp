@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://bfjuws788bayt" path="res://scripts/main_menu.gd" id="1_menu"]
 [ext_resource type="Script" uid="uid://ctlhsk6blcpxn" path="res://scripts/sound_button.gd" id="2_sound"]
+[ext_resource type="PackedScene" uid="uid://bi3r42rsp150w" path="res://scenes/install_prompt.tscn" id="3_install"]
 
 [node name="MainMenu" type="Control"]
 layout_mode = 3
@@ -88,3 +89,7 @@ offset_right = -32.0
 offset_bottom = 152.0
 grow_horizontal = 0
 script = ExtResource("2_sound")
+
+[node name="InstallPrompt" parent="." instance=ExtResource("3_install")]
+unique_name_in_owner = true
+layout_mode = 1

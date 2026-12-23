@@ -26,6 +26,12 @@ to Web, hosted statically.
 - Renderer is Compatibility (required for Web). Do not change it.
 - Web export templates live in `~/.local/share/godot/export_templates/4.7.2.stable/` (web templates
   only). Export preset is "Web", threads off, output `build/web/index.html`.
+- The Web build is a home screen app (PWA, export preset options `progressive_web_app/*`):
+  manifest with `display: standalone` and portrait, a service worker that caches all files
+  (cache first: a new deploy arrives one start late; a local test server needs a fresh port after
+  each export), icons from the project icon `assets/ui/icon.svg`. The preset's `html/head_include`
+  holds the Apple meta tags and a script that keeps Chrome's `beforeinstallprompt` event as
+  `window.ploppInstall`.
 
 ## Checks
 
@@ -38,7 +44,7 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
   (incl. `SCRIPT`/`USER` variants) or reporting a missing resource is a failure.
 - Takes a few seconds. Extend this script when a step adds a check.
 - `tests/run_tests.gd` (launcher) → `tests/test_suite.gd` (runner) → suites `test_pimples.gd`,
-  `test_game.gd`, `test_thumbs.gd`, `test_flow.gd`, `test_tutorial.gd`, all extending `test_base.gd` (shared helpers, `_check`). Add
+  `test_game.gd`, `test_thumbs.gd`, `test_flow.gd`, `test_tutorial.gd`, `test_install.gd`, all extending `test_base.gd` (shared helpers, `_check`). Add
   checks to the suite that fits; a new suite goes into `SUITES` in `test_suite.gd`. gdlint caps
   files at 1000 lines and classes at 20 public methods (`Pimple` and `Game` are near it: prefer
   private helpers or read-only properties). The launcher loads the runner after the first frame on purpose: a `--script`
@@ -122,6 +128,13 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
   behind, small back arrow on the side ahead), the magnifier (`magnify`), pops, crater, smear,
   sore spots. It never changes the rules. There is no bar: `Game.TOP_AREA` (the HUD's bottom) is
   where floating texts stop; the figure fills the width under the HUD.
+- `InstallPrompt` (`scenes/install_prompt.tscn`, a child of the main menu): the offer to put the
+  game on the home screen, laid over the menu once per start, only in a browser tab
+  (`offer_for`: nothing outside a browser or when started from the home screen, `ASK` where the
+  browser handed over its install dialog, `STEPS` on iOS, which has none: "Installieren" shows
+  the steps via "Teilen"; other browsers get no offer). "Überspringen"/"Weiter" closes it. A
+  JavaScript boolean arrives in Godot as a number: ask for text (`_js_true`). Tests call
+  `open(offer)`; nodes inside it are `%InstallPrompt/%InstallButton` from the menu.
 - `Style` (`scripts/style.gd`): shared colours, rounded panel style boxes, outlined text and the
   thumb symbol; HUD, hints, pimples and tutorial use it. No image files for any of it.
 - Pacing: a round starts with `LevelData.pimples_at_start` (1); a new pimple comes when fewer

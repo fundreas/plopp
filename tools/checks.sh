@@ -128,8 +128,9 @@ check_web_export() {
 	done
 	# Opened from the home screen the game has no address bar or browser buttons.
 	if ! grep -q '"display":"standalone"' build/web/index.manifest.json ||
-		! grep -q 'apple-mobile-web-app-capable' build/web/index.html; then
-		echo ">> the Web build does not ask for standalone display (home screen app)"
+		! grep -q 'apple-mobile-web-app-capable' build/web/index.html ||
+		! grep -q 'window.ploppInstall' build/web/index.html; then
+		echo ">> the Web build lacks the home screen app parts (standalone, install script)"
 		ok=1
 	fi
 	return $ok
