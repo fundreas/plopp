@@ -871,3 +871,22 @@ func _test_sound_manager_silent() -> void:
 	SoundManager.play_music("music")
 	_check(SoundManager.is_music_playing(), "the music plays")
 	_check(SoundManager.get_stream("music").get("loop"), "the music loops")
+	# Switched off before it is asked for (the saved switch): it must not start at
+	# all, a browser would let a paused start sound from the first tap on.
+	var player: AudioStreamPlayer = SoundManager.get_node("Music")
+	SoundManager.stop_all()
+	SoundManager.music_on = false
+	SoundManager.play_music("music")
+	_check(not player.playing, "music off: asking for it starts nothing")
+	_check(not SoundManager.is_music_playing(), "music off: silent")
+	SoundManager.effects_on = false
+	SoundManager.effects_on = true
+	_check(not player.playing, "the effects switch starts no music")
+	SoundManager.music_on = true
+	_check(player.playing and SoundManager.is_music_playing(), "switched on: it starts")
+	SoundManager.quiet = true
+	_check(not SoundManager.is_music_playing(), "quiet: the music pauses")
+	SoundManager.play("pop")
+	_check_eq(SoundManager.active_sounds(), 0, "quiet: no effects")
+	SoundManager.quiet = false
+	_check(SoundManager.is_music_playing(), "no longer quiet: the music goes on")

@@ -389,13 +389,21 @@ func _test_pause() -> void:
 	for i in 5:
 		await get_tree().process_frame
 	_check_eq(game.time_left, time_left, "the clock stands still")
-	_check(SoundManager.is_music_playing(), "the music goes on")
+	_check(SoundManager.quiet and not SoundManager.is_music_playing(), "paused: no music")
+	SoundManager.play("pop")
+	_check_eq(SoundManager.active_sounds(), 0, "paused: no effects")
+	var music: IconButton = _scene_node("%PauseMenu/%SoundSwitches/Music")
 	await _tap_button("%PauseMenu/%SoundSwitches/Music")
-	_check(not SoundManager.is_music_playing(), "the dialog's music switch works")
+	_check(music.crossed and not SoundManager.music_on, "the dialog's music switch works")
+	await _tap_button("%PauseMenu/%ResumeButton")
+	_check(not SoundManager.is_music_playing(), "Weiter with the music off: still silent")
+	await _tap_button("%PauseButton")
 	await _tap_button("%PauseMenu/%SoundSwitches/Music")
-	_check(SoundManager.is_music_playing(), "and back on")
+	_check(not music.crossed and SoundManager.music_on, "and back on")
+	_check(not SoundManager.is_music_playing(), "still silent while paused")
 	await _tap_button("%PauseMenu/%ResumeButton")
 	_check(not menu.visible and not get_tree().paused, "Weiter: dialog closed, round goes on")
+	_check(SoundManager.is_music_playing(), "Weiter: the music goes on")
 	for i in 3:
 		await get_tree().process_frame
 	_check(game.time_left < time_left, "the clock runs again")
@@ -409,6 +417,7 @@ func _test_pause() -> void:
 	_check(menu.visible and get_tree().paused, "back again: still the dialog")
 	_check_eq(get_tree().current_scene, game, "still in the round")
 	await _tap_button("%PauseMenu/%MenuButton")
+	_check(not SoundManager.quiet and SoundManager.is_music_playing(), "Menü: the music again")
 
 
 ## Leaving the page or app during a round (the entry point the browser's and the
@@ -431,7 +440,8 @@ func _test_leave_round(game: Game, menu: PauseMenu) -> void:
 	_check_eq(left[0], 1, "left twice: one pause")
 	SoundManager.set_away(false)
 	_check(menu.visible and get_tree().paused, "back on the page: the dialog is still open")
-	_check(SoundManager.is_music_playing() and not AudioServer.is_bus_mute(0), "back: audible")
+	_check(not AudioServer.is_bus_mute(0), "back: no longer muted")
+	_check(not SoundManager.is_music_playing(), "back: the dialog keeps the music paused")
 	SoundManager.set_away(true)
 	_check(menu.visible and get_tree().paused, "left while the dialog is open: still open")
 	SoundManager.set_away(false)

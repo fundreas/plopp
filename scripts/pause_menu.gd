@@ -1,7 +1,8 @@
 class_name PauseMenu
 extends Control
 ## The pause dialog of a round: "Weiter", the two sound switches and "Menü". While
-## it is open the scene tree is paused (this node and the SoundManager keep going).
+## it is open the scene tree is paused (this node and the SoundManager keep going)
+## and everything is silent (`SoundManager.quiet`): the music goes on afterwards.
 ##
 ## It also watches for "back": the phone's or browser's back navigation and Escape
 ## do not leave the round but ask for the pause (`requested`; the game decides).
@@ -30,6 +31,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	get_tree().paused = false
+	SoundManager.quiet = false
 	if not _watching:
 		return
 	get_tree().quit_on_go_back = true
@@ -67,11 +69,13 @@ func watch_back() -> void:
 func open() -> void:
 	visible = true
 	get_tree().paused = true
+	SoundManager.quiet = true
 
 
 func close() -> void:
 	visible = false
 	get_tree().paused = false
+	SoundManager.quiet = false
 
 
 func _to_menu() -> void:

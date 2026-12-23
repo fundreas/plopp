@@ -24,11 +24,12 @@ const PLAYER_COUNT := 6
 const MUSIC_VOLUME_DB := -14.0
 const GRIP_SOUND := "grip"
 
-## The two switches of the menu. Music off pauses it, so it goes on where it was.
+## The two switches of the menu. Music off pauses it, so it goes on where it was;
+## music that was asked for while off only starts when it is switched on.
 var music_on: bool = true:
 	set(value):
 		music_on = value
-		_pause_music()
+		_sync_music()
 ## Effects off: play() does nothing, and what is playing stops.
 var effects_on: bool = true:
 	set(value):
@@ -38,6 +39,15 @@ var effects_on: bool = true:
 				player.stop()
 			stop_grip()
 
+## True while the pause dialog is open: the music pauses, effects stop and none start.
+var quiet: bool = false:
+	set(value):
+		quiet = value
+		if value:
+			for player in _players:
+				player.stop()
+			stop_grip()
+		_sync_music()
 ## True while the page or app is left: nothing is audible.
 var away: bool = false
 ## Pitch and volume (dB) the grip loop was last set to.
@@ -53,6 +63,9 @@ var _streams: Dictionary[String, AudioStream] = {}
 var _players: Array[AudioStreamPlayer] = []
 var _next_player: int = 0
 var _music_player: AudioStreamPlayer
+## The music that was asked for, and whether it was started (it may be paused).
+var _music_stream: AudioStream = null
+var _music_started := false
 var _grip_player: AudioStreamPlayer
 var _web_callback: JavaScriptObject = null
 
@@ -107,12 +120,14 @@ func stop_all() -> void:
 	for player in _players:
 		player.stop()
 	_music_player.stop()
+	_music_stream = null
+	_music_started = false
 	stop_grip()
 
 
 func play(sound_name: String) -> void:
 	var stream := get_stream(sound_name)
-	if stream == null or not effects_on:
+	if stream == null or not effects_on or quiet:
 		return
 	var player := _players[_next_player]
 	_next_player = (_next_player + 1) % _players.size()
@@ -124,7 +139,7 @@ func play(sound_name: String) -> void:
 ## it is not running. Nothing while the effects are off or the page is left.
 func play_grip(pitch: float, volume_db: float) -> void:
 	var stream := get_stream(GRIP_SOUND)
-	if stream == null or not effects_on or away:
+	if stream == null or not effects_on or quiet or away:
 		return
 	_grip_player.pitch_scale = maxf(pitch, 0.01)
 	_grip_player.volume_db = volume_db
@@ -150,14 +165,16 @@ func is_grip_playing() -> bool:
 
 
 ## Starts the looping background music, or leaves it running if it already plays.
+## While the music is switched off it only starts once it is switched on.
 func play_music(music_name: String) -> void:
 	var stream := get_stream(music_name)
-	if stream == null or (_music_player.playing and _music_player.stream == stream):
+	if stream == null or stream == _music_stream:
 		return
 	_loop(stream)
-	_music_player.stream = stream
-	_music_player.play()
-	_pause_music()
+	_music_player.stop()
+	_music_stream = stream
+	_music_started = false
+	_sync_music()
 
 
 func _set_web_loop(on: bool) -> void:
@@ -174,7 +191,7 @@ func _loop(stream: AudioStream) -> void:
 
 ## True while the music is audible (started, not switched off, the page not left).
 func is_music_playing() -> bool:
-	return _music_player.playing and not _music_player.stream_paused and not away
+	return _music_started and not _music_player.stream_paused and not away
 
 
 ## How many effect sounds are playing right now.
@@ -182,11 +199,22 @@ func active_sounds() -> int:
 	return _players.filter(func(player: AudioStreamPlayer) -> bool: return player.playing).size()
 
 
-## Pauses or resumes the music to fit the switch. Only on a change: a browser starts
-## the music a second time when it is told to resume while it is playing.
-func _pause_music() -> void:
-	if _music_player != null and _music_player.stream_paused == music_on:
-		_music_player.stream_paused = not music_on
+## Starts, pauses or resumes the music to fit the switch and the pause dialog. Only
+## on a change: a browser starts the music a second time when it is told to resume
+## while it is playing. It is never started while it should be silent: a browser
+## would let a paused start sound anyway.
+func _sync_music() -> void:
+	if _music_player == null or _music_stream == null:
+		return
+	var wanted := music_on and not quiet
+	if not _music_started:
+		if wanted:
+			_music_player.stream = _music_stream
+			_music_player.stream_paused = false
+			_music_player.play()
+			_music_started = true
+	elif _music_player.stream_paused == wanted:
+		_music_player.stream_paused = not wanted
 
 
 func has_sound(sound_name: String) -> bool:

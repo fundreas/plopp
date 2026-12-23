@@ -157,7 +157,9 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
 - Pause: `%PauseButton` (an `IconButton`, kind `PAUSE`, under the HUD's right end, hidden in
   practice) and the back navigation open `PauseMenu` (`scenes/pause_menu.tscn`, last child of
   `game.tscn`) through `Game.pause()` (drops the held grip first; nothing in practice or after
-  the end). The dialog pauses the scene tree ("Weiter", `SoundSwitches`, "Menü"); `PauseMenu`
+  the end). The dialog pauses the scene tree ("Weiter", `SoundSwitches`, "Menü") and sets
+  `SoundManager.quiet` (music paused, effects stopped, none start; the music is never started
+  while off or quiet, only once it may sound: a browser lets a paused start sound anyway); `PauseMenu`
   and `SoundManager` run with `PROCESS_MODE_ALWAYS`. Back while a round runs
   (`PauseMenu.watch_back()`): in the browser a pushed history entry plus a `popstate` listener
   (pushed again on every back; removed with `history.back()` when the round's scene leaves),
