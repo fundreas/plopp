@@ -6,6 +6,10 @@ extends Control
 ## (`GameState.start_from_splash`: the intro the very first time, else the menu).
 ## The tap is also what lets a browser play sound, so the intro can speak at once.
 ##
+## Before the very first intro (`gift`) it is a Christmas card instead (`GiftCard`):
+## words fading in letter after letter, then a present. A tap before the present is
+## there only finishes the fading in; the next one opens the present.
+##
 ## No clock of its own: advance(delta) drives everything. In a browser it tells the
 ## page when its first picture is there (`window.ploppReady`), which takes the
 ## loading screen away (web/shell.html).
@@ -39,6 +43,13 @@ const READY_FRAMES := 2
 
 ## True from the tap on.
 var popped: bool = false
+## True while it shows the Christmas card (set when it opens: the intro was not
+## played to its end yet).
+var gift: bool = false
+## Whether everything is there (the card's words and present; the title always is).
+var revealed: bool:
+	get:
+		return not gift or _time >= GiftCard.reveal_time()
 
 var _time := 0.0
 var _pop_age := 0.0
@@ -49,6 +60,7 @@ var _done := false
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	gift = not SaveManager.intro_seen()
 
 
 func _process(delta: float) -> void:
@@ -66,6 +78,9 @@ func _input(event: InputEvent) -> void:
 		down = event.pressed
 		up = not event.pressed
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		# A touch also arrives as a made-up mouse click: one tap must count once.
+		if event.device == InputEvent.DEVICE_ID_EMULATION:
+			return
 		down = event.pressed
 		up = not event.pressed
 	elif event.is_action_pressed(&"ui_accept"):
@@ -89,21 +104,30 @@ func advance(delta: float) -> void:
 	queue_redraw()
 
 
-## The tap: the pimple pops (once).
+## The tap: the pimple pops, or the present opens (once). On the card a tap before
+## the present is there only brings everything up at once.
 func pop() -> void:
 	if popped:
+		return
+	if not revealed:
+		_time = GiftCard.reveal_time()
 		return
 	popped = true
 	SoundManager.play("pop")
 
 
-## Where the pimple sits.
+## Where the pimple sits (on the card: the present).
 func pimple_center() -> Vector2:
+	if gift:
+		return GiftCard.present_center(size)
 	var layout := _layout()
 	return layout.centers[PIMPLE_LETTER]
 
 
 func _draw() -> void:
+	if gift:
+		GiftCard.draw(self, size, _time, _pop_share() if popped else -1.0)
+		return
 	var corners := PackedVector2Array(
 		[Vector2.ZERO, Vector2(size.x, 0.0), size, Vector2(0.0, size.y)]
 	)

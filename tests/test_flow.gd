@@ -653,8 +653,13 @@ func _test_first_start() -> void:
 	_check_eq(get_tree().current_scene.name, "Splash", "first start: the splash waits for a tap")
 	_check(not splash.popped, "first start: nothing pops by itself")
 	_check(not _music_started(), "first start: no music on the splash")
+	_check(splash.gift, "first start: the Christmas card, not the title")
+	_check(not splash.revealed, "first start: the card's words come slowly")
 	await _tap_splash()
-	_check(splash.popped, "first start: the tap pops the pimple")
+	_check(splash.revealed, "first start: a tap brings the whole card up")
+	_check(not splash.popped, "first start: that tap does not open the present yet")
+	await _tap_splash()
+	_check(splash.popped, "first start: the next tap opens the present")
 	_check_eq(get_tree().current_scene.name, "Splash", "first start: the pop shows first")
 	_check(await _wait_for_scene("Intro"), "first start: after the pop the intro")
 	var intro := get_tree().current_scene as Intro
@@ -689,6 +694,10 @@ func _test_second_start() -> void:
 	SaveManager.reload()
 	_check(SaveManager.intro_seen(), "second start: the save knows the intro")
 	_check(await _new_start(), "second start: the splash opens")
+	_check(not (get_tree().current_scene as Splash).gift, "second start: the title, no card")
+	_check(
+		(get_tree().current_scene as Splash).revealed, "second start: the title is there at once"
+	)
 	_check(not _music_started(), "second start: no music on the splash")
 	await _tap_splash()
 	_check(await _wait_for_scene("MainMenu"), "second start: the tap leads to the menu")
@@ -735,3 +744,24 @@ func _test_splash_taps() -> void:
 	_check_eq(get_tree().current_scene.name, "Splash", "splash: the pop takes its time")
 	splash.advance(0.02)
 	_check(await _wait_for_scene("MainMenu"), "splash: then the menu")
+	reset_save(false)
+	_check(await _new_start(), "card: opens")
+	splash = get_tree().current_scene as Splash
+	splash.set_process(false)
+	_check(_rect_of(splash).has_point(splash.pimple_center()), "card: the present is on the screen")
+	splash.advance(GiftCard.text_time() - 0.01)
+	_check(not splash.revealed, "card: not all there while the last letter fades in")
+	splash.advance(GiftCard.PRESENT_TIME + 0.02)
+	_check(splash.revealed, "card: all there once the present has popped in")
+	_check(GiftCard.text_time() > 3.0, "card: the words take their time")
+	splash.pop()
+	_check(splash.popped, "card: then one tap opens the present")
+	splash.advance(Splash.POP_TIME + 0.01)
+	_check(await _wait_for_scene("Intro"), "card: on to the intro")
+	reset_save()
+	GameState.go_to_menu()
+	_check(await _wait_for_scene("MainMenu"), "card: back to the menu")
+
+
+func _rect_of(control: Control) -> Rect2:
+	return Rect2(Vector2.ZERO, control.size)

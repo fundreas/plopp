@@ -494,7 +494,7 @@ func _draw_features(canvas: CanvasItem) -> void:
 		7.0,
 		true
 	)
-	# The big open smile: lips, a row of teeth, dimples.
+	# The big open smile: lips and a row of teeth.
 	var left := Vector2(cx - 128, 800)
 	var right := Vector2(cx + 128, 800)
 	var upper := IntroPaint.bezier(left, Vector2(cx - 60, 812), Vector2(cx + 60, 812), right, 12)
@@ -516,17 +516,6 @@ func _draw_features(canvas: CanvasItem) -> void:
 	canvas.draw_polyline(lower, LIPS, 16.0, true)
 	canvas.draw_polyline(upper, LIPS, 12.0, true)
 	IntroPaint.outline(canvas, mouth, 7.0)
-	for side: float in [-1.0, 1.0]:
-		canvas.draw_arc(
-			Vector2(cx + side * 150, 800),
-			22.0,
-			PI / 2.0 - side * 1.2,
-			PI / 2.0 + side * 0.6,
-			6,
-			IntroPaint.INK,
-			6.0,
-			true
-		)
 
 
 ## The red scarf round the neck, knotted at her right, one end hanging down, a grey

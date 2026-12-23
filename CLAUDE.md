@@ -163,6 +163,12 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
   `Splash.POP_TIME` its content covers the screen and `GameState.start_from_splash()` goes to
   the intro (until it was played to its end once) or the menu. `advance(delta)` drives it. The
   tap is also the user gesture a browser wants for sound, so the intro's memo plays at once.
+  Before the very first intro (`Splash.gift`, set from `SaveManager.intro_seen()` when it
+  opens) it draws a Christmas card instead (`GiftCard`, `scripts/gift_card.gd`, drawing only):
+  the words of `GiftCard.LINES` fading in letter after letter on a snowy night under a string
+  of lights, then a present. A tap before the present is there (`revealed`) only brings
+  everything up; the next one opens it. A touch's made-up mouse click is ignored, so one tap
+  counts once.
 - Pause: `%PauseButton` (an `IconButton`, kind `PAUSE`, under the HUD's right end, in
   the tutorial too) and the back navigation open `PauseMenu` (`scenes/pause_menu.tscn`, last child of
   `game.tscn`) through `Game.pause()` (drops the held grip first; nothing after
