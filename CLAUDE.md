@@ -177,6 +177,11 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
   `pause()` (so nothing happens after the end or outside a round or the tutorial). Back, the
   sound comes back and the dialog stays open. Outside a browser `Game` also pauses on
   `NOTIFICATION_APPLICATION_FOCUS_OUT` (sound stays).
+- `DancingButton` (`scripts/dancing_button.gd`): the main menu's two buttons. Each has its own
+  colour (`fill`, the theme's boxes recoloured) and dances like an old cartoon figure: squash
+  and stretch on its bottom edge in a beat, a sway over two beats, `offbeat` so neighbours differ;
+  held down it ducks. Scale and rotation are set every frame (a container resets them when it
+  sorts).
 - `Style` (`scripts/style.gd`): shared colours, rounded panel style boxes, outlined text and the
   thumb symbol; HUD, hints, pimples and tutorial use it. No image files for any of it.
 - Pacing: a round starts with `LevelData.pimples_at_start` (1); a new pimple comes when fewer
