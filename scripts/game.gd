@@ -14,8 +14,8 @@ extends Control
 ## there is room on the screen and no sooner than the level's refill delay after
 ## the last one appeared or went away.
 ##
-## While two thumbs hold a pimple the grip loop plays (SoundManager.play_grip): its
-## pitch rises with the side pressure and the progress, its volume with the pressure.
+## While two thumbs hold a pimple the grip loop plays (SoundManager.play_grip), a
+## bubbling that gets louder with the progress and fades when the thumbs ease off.
 ## It stops whenever the grip ends (release, pop, crush, pause, level end).
 ##
 ## With `practice` on (the tutorial) there is no clock, no score, no Aua and no
@@ -457,17 +457,14 @@ func _update_thumbs() -> void:
 	_pressed.set_travel(travel.x, travel.y, axis.angle())
 
 
-## The grip loop follows the thumbs: pitch from the mean side pressure, the motion
-## and the progress, volume from the pressure. Stopped by _clear_press().
+## The grip loop: its volume from the progress and the mean side pressure.
+## Stopped by _clear_press().
 func _update_grip_sound() -> void:
 	var pimple := gripped()
 	if pimple == null:
 		return
 	var pressure := (pimple.pressure_left + pimple.pressure_right) / 2.0
-	SoundManager.play_grip(
-		balancing.grip_pitch(pimple.current_motion(), pressure, pimple.progress),
-		balancing.grip_volume_db(pressure)
-	)
+	SoundManager.play_grip(balancing.grip_volume_db(pressure, pimple.progress))
 
 
 ## "Aaah…" and the sound `relief` a moment after a clean pop, beside it.

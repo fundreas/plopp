@@ -6,7 +6,7 @@ extends Node
 ## play_music() loops one file quietly under the sounds, across scene changes.
 ## Music and effects each have a switch (music_on, effects_on).
 ## play_grip() runs the loop `grip` while two thumbs hold a pimple; the game sets
-## its pitch and volume every frame and stops it with stop_grip(). It is an effect.
+## its volume every frame and stops it with stop_grip(). It is an effect.
 ##
 ## Leaving the page or app (screen off, another app or tab, home screen) silences
 ## everything until it is back (`away`) and sends `left`, which pauses a running
@@ -50,10 +50,7 @@ var quiet: bool = false:
 		_sync_music()
 ## True while the page or app is left: nothing is audible.
 var away: bool = false
-## Pitch and volume (dB) the grip loop was last set to.
-var grip_pitch: float:
-	get:
-		return _grip_player.pitch_scale
+## Volume (dB) the grip loop was last set to.
 var grip_volume_db: float:
 	get:
 		return _grip_player.volume_db
@@ -135,20 +132,19 @@ func play(sound_name: String) -> void:
 	player.play()
 
 
-## Plays the grip loop at `pitch` (1: as recorded) and `volume_db`, starting it if
+## Plays the grip loop at `volume_db`, starting it if
 ## it is not running. Nothing while the effects are off or the page is left.
-func play_grip(pitch: float, volume_db: float) -> void:
+func play_grip(volume_db: float) -> void:
 	var stream := get_stream(GRIP_SOUND)
 	if stream == null or not effects_on or quiet or away:
 		return
-	_grip_player.pitch_scale = maxf(pitch, 0.01)
 	_grip_player.volume_db = volume_db
 	if _grip_player.playing:
 		return
 	if _grip_player.stream != stream:
 		_loop(stream)
 		_grip_player.stream = stream
-	# In the browser the engine's own loop has a gap and a pitch jump at every turn: the
+	# In the browser the engine's own loop has a gap at every turn: the
 	# page lets the browser loop the source made during play() (export preset head_include).
 	_set_web_loop(true)
 	_grip_player.play()

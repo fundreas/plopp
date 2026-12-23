@@ -100,7 +100,7 @@ Der `SoundManager` spielt diese Namen ab:
 | `fail` | Level ohne Stern beendet oder Figur geflüchtet |
 | `win` | Level mit mindestens einem Stern geschafft |
 | `music` | Hintergrundmusik: startet mit „Spielen“, läuft leise in Schleife über alle Bildschirme |
-| `grip` | Schleife, solange zwei Daumen einen Pickel halten: je fester gedrückt (und je weiter der Pickel ist), desto höher und lauter; stoppt beim Loslassen, Plopp, Zerquetschen, Pause und Levelende |
+| `grip` | Schleife, solange zwei Daumen einen Pickel halten: ein Blubbern, anfangs fast unhörbar, je weiter der Pickel ist, desto lauter (lässt man locker, wird es leiser); stoppt beim Loslassen, Plopp, Zerquetschen, Pause und Levelende |
 
 Datei als `sounds/<name>.ogg`, `.wav` oder `.mp3` ablegen, z. B. `sounds/pop.ogg`. Fehlt eine
 Datei, bleibt es an der Stelle einfach still. Kurze Dateien (unter 1 Sekunde) und OGG halten den
@@ -108,7 +108,7 @@ Web-Build klein.
 
 ### Woher die Sounds stammen
 
-Alle Dateien außer `grip.ogg` sind von OpenGameArt und stehen unter CC0 (gemeinfrei, keine Namensnennung nötig).
+Alle Dateien sind von OpenGameArt und stehen unter CC0 (gemeinfrei, keine Namensnennung nötig).
 Sie wurden nur zugeschnitten, in der Lautstärke angeglichen und nach OGG umgewandelt.
 
 | Datei | Quelle |
@@ -118,16 +118,14 @@ Sie wurden nur zugeschnitten, in der Lautstärke angeglichen und nach OGG umgewa
 | `win.ogg` | „Win sound effect“, https://opengameart.org/content/win-sound-effect |
 | `fail.ogg` | „Game Over Trumpet SFX“, https://opengameart.org/content/game-over-trumpet-sfx |
 | `music.ogg` | „Cozy Puzzle In-Game 2“, https://opengameart.org/node/185146 |
-| `grip.ogg` | selbst erzeugt mit `python3 tools/make_grip_sound.py` (gummiartiges Knarzen, genau 1 s, nahtlos) |
+| `grip.ogg` | „Bubble Sound Effects“ (`bubbles-loop1-amp.wav`), https://opengameart.org/content/bubble-sound-effects, mit `tools/make_grip_sound.py` zu einem gleichmäßigen Blubbern übereinandergelegt |
 
 `relief` fehlt noch (kein passendes freies „Aaah“ gefunden): eine eigene Aufnahme als
 `sounds/relief.ogg` ablegen.
 
 ### Die Griff-Schleife (`grip`)
 
-`grip` wird beim Spielen schneller und langsamer abgespielt (die Tonhöhe ändert das Tempo mit).
-Ein Ersatz muss deshalb ein gleichmäßiges Geräusch ohne Rhythmus sein (kein Quietschen in
-Stößen), etwa 1 s lang und **nahtlos** schleifbar: Ende und Anfang müssen ohne Knacken
-aneinanderpassen. Tonhöhe und Lautstärke stehen in `data/balancing.tres` (Gruppe
-*Grip sound*). Die mitgelieferte Datei erzeugt `tools/make_grip_sound.py` (Klangparameter oben
-im Skript); es braucht nur Python und libsndfile.
+`grip` läuft in Schleife, solange gehalten wird. Ein Ersatz muss deshalb ein gleichmäßiges
+Geräusch sein und **nahtlos** schleifbar: Ende und Anfang müssen ohne Knacken aneinanderpassen.
+Die Lautstärke steht in `data/balancing.tres` (Gruppe *Grip sound*). Die mitgelieferte Datei
+erzeugt `tools/make_grip_sound.py` aus der Aufnahme (braucht numpy und soundfile).
