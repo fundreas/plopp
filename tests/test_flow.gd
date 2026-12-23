@@ -612,6 +612,12 @@ func _music_is(piece: String) -> bool:
 	return SoundManager.music_name == piece and SoundManager.is_music_playing()
 
 
+## The intro's music plays if it is switched on in the code (Intro.MUSIC_ON); if not,
+## no music is started at all.
+func _intro_music_right() -> bool:
+	return _music_is(Intro.MUSIC) if Intro.MUSIC_ON else not _music_started()
+
+
 ## True while the music player plays at all (also paused): the music must not be
 ## started under the install offer, not merely paused.
 func _music_started() -> bool:
@@ -653,11 +659,11 @@ func _test_first_start() -> void:
 	for number in range(1, Intro.CARDS.size() + 1):
 		var what := "first start, card %d: " % number
 		_check_eq(intro.card_number, number, what + "in order")
-		_check(_music_is(Intro.MUSIC), what + "the intro's music while the memo plays")
+		_check(_intro_music_right(), what + "the intro's music (if on) while the memo plays")
 		intro.advance(intro.memo_stream.get_length() + Intro.MEMO_TAIL + Intro.POP_TIME + 0.05)
 		await get_tree().process_frame
 		_check(intro.buttons_shown, what + "the buttons after the memo")
-		_check(_music_is(Intro.MUSIC), what + "the intro's music after the memo")
+		_check(_intro_music_right(), what + "the intro's music (if on) after the memo")
 		if number < Intro.CARDS.size():
 			await _tap_button("%NextButton")
 	_check(not SaveManager.intro_seen(), "first start: not seen before the last next")
@@ -695,7 +701,7 @@ func _test_first_start_without_offer() -> void:
 	reset_save(false)
 	_check(await _new_start(InstallPrompt.Offer.NONE, "Intro"), "no offer: the intro at once")
 	_check(InstallPrompt.asked, "no offer: the menu gave the offer its turn first")
-	_check(_music_is(Intro.MUSIC), "no offer: the intro's music in the intro")
+	_check(_intro_music_right(), "no offer: the intro's music (if on) in the intro")
 	_check_eq((get_tree().current_scene as Intro).card_number, 1, "no offer: card 1")
 	reset_save()
 	GameState.go_to_menu()

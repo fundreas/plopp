@@ -23,6 +23,7 @@ func _init() -> void:
 	super._init()
 	_figure.glasses = true
 	_figure.grin = true
+	_figure.pimple = true
 	_figure.legs = false
 
 
@@ -82,6 +83,7 @@ func _draw_picture() -> void:
 			arm, elbow, target, Vector2(-side * 0.2, 1.0).normalized(), IntroFigure.Hand.TYPING
 		)
 	_figure.blink = blink_at(time, 4.1)
+	_figure.pimple_time = time
 	_figure.breath = sin(TAU * time / 3.0) * 5.0
 	# Body and head first, then the keyboard's visible part, the arms, the lid.
 	_figure.draw_without_arms(self, place)

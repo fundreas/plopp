@@ -46,6 +46,7 @@ var _figure := IntroFigure.new()
 func _init() -> void:
 	super._init()
 	_figure.santa_hat = true
+	_figure.pimple = true
 
 
 ## How bright light `index` is right now (0.35 to 1).
@@ -130,6 +131,7 @@ func _draw_picture() -> void:
 	_figure.set_arm(0, 0.2, -0.15, 0.0, IntroFigure.Hand.RELAXED)
 	_figure.set_arm(1, 0.2, -0.15, 0.0, IntroFigure.Hand.RELAXED)
 	_figure.blink = blink_at(time + 0.8)
+	_figure.pimple_time = time
 	_figure.breath = sin(TAU * time / 3.3) * 6.0
 	_figure.draw(self, area_transform() * Transform2D(0.0, Vector2(scale, scale), 0.0, top_left))
 	draw_set_transform(area_offset())

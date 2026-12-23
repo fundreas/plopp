@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Project checks for Pickel-Plopp. Exits non-zero if any check fails.
+# Project checks for Plopp. Exits non-zero if any check fails.
 #
 # Usage: tools/checks.sh [--clean]
 #   --clean   delete .godot/ first, so the import runs like on a fresh checkout

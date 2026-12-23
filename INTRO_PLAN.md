@@ -40,11 +40,11 @@ at them, never copy them into the game).
 
 | Card | Picture | Animation |
 |---|---|---|
-| 1 | He stands there, whole body visible, facing the viewer and looking at them. | He waves with one arm stretched up high (the arm swings from the shoulder, the hand a little more). |
-| 2 | He stands on the left side, whole body, one index finger raised. Next to him his girlfriend: blond, a flight attendant of Austrian Airlines in the all red uniform (red dress or costume, red tights, red shoes, red scarf), holding the handle of a trolley suitcase. Sky in the background. | His mouth moves as if talking while the memo plays (and rests when it is over). A plane flies across the sky, is gone for a few seconds, then comes again, over and over. |
-| 3 | Close-up of his face, zoomed in so far that not quite all of it fits on the screen. On it one huge, disgusting, badly swollen pimple. | The pimple lives: it breathes (swells and shrinks), wobbles and dances a little, its shine moves along. |
-| 4 | He sits at a laptop wearing nerd glasses, with a very wide grin (teeth showing). This is him programming this game. | He hammers on the keyboard: both hands hit the keys hard and fast, out of step with each other, the laptop shakes slightly with the hits. |
-| 5 | He stands there, whole body, wearing a Santa hat, in front of a nicely decorated Christmas tree. Next to the tree a fireplace. | The fire in the fireplace sways slowly. (Tree lights may twinkle gently.) |
+| 1 | He stands there, whole body visible, facing the viewer and looking at them. | He waves with one arm up high: the upper arm stays raised, the forearm swings from the elbow, the open hand follows a moment later. |
+| 2 | He stands close in front on the left (so near that his legs are out of the picture), one index finger raised. Further back his girlfriend: straight blond hair down to the shoulders with a side parting, a round face with a big smile, a flight attendant of Austrian Airlines in the all red uniform (open blazer over a waistcoat with a golden zip, pencil skirt, red tights, red pumps, red scarf knotted at the side, name tag), holding the handle of a trolley suitcase. Sky in the background. | His mouth moves as if talking while the memo plays (and rests when it is over). A plane flies across the sky, is gone for a few seconds, then comes again, over and over. |
+| 3 | Close-up of his face, zoomed in so far that only forehead, eyes and nose fit (he talks here, so the still mouth stays out of the picture). On his forehead one big pimple, glossy and rosy with a creamy head: clearly a pimple, but not ugly. | The pimple stays where it is and breathes: it gets a little bigger and smaller, its cream too, and it blushes while swollen. |
+| 4 | He sits at a laptop wearing oval nerd glasses, with a very wide grin (teeth showing), the pimple of card 3 on his forehead. This is him programming this game. | He hammers on the keyboard: both hands hit the keys hard and fast, out of step with each other, the laptop shakes slightly with the hits. |
+| 5 | He stands there, whole body, wearing a Santa hat, the pimple on his forehead, in front of a nicely decorated Christmas tree. Next to the tree a fireplace. | The fire in the fireplace sways slowly. (Tree lights may twinkle gently.) |
 
 Only what the table says moves strongly. Small life elsewhere (blinking, slight breathing) is
 welcome as long as it does not distract from the memo.
@@ -156,7 +156,7 @@ intro is only reachable by starting its scene.
   in `reports/intro_card1.png` … `intro_card5.png`, each one also at a second animation moment
   where that shows the motion (wave, plane, pimple). Look at them and improve the drawings
   until every card reads at a glance: the same man each time, the red uniform and the trolley,
-  the plane, the pimple properly disgusting, glasses and grin, tree, hat and fire.
+  the plane, the pimple, glasses and grin, tree, hat and fire.
 - Report `reports/intro.md` with the `## Progress` block at the top: what was built, how to
   start the scene, how to convert new memos, the screenshots, and what step 2 still has to do.
 

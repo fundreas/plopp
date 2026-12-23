@@ -362,13 +362,49 @@ func _test_mouse_next() -> void:
 	tutorial.free()
 
 
+## The menu's backdrop: pimples come up, grow and pop; a tap pops one early.
+func _test_menu_background() -> void:
+	var background: MenuBackground = _scene_node("%Background")
+	_check_eq(background.pimple_count(), 3, "at most three pimples in the menu's background")
+	var grown := -1
+	for index in background.pimple_count():
+		if background.pimple_radius(index) >= MenuBackground.TAP_MIN_RADIUS:
+			grown = index
+	_check_eq(grown, 0, "one is there from the start, the others come later")
+	var before := background.pimple_radius(grown)
+	for i in 5:
+		await get_tree().process_frame
+	_check(background.pimple_radius(grown) != before, "they grow")
+	_check(not background.pop_at(Vector2(-500.0, -500.0)), "a tap beside them pops nothing")
+	_check(background.pop_at(background.pimple_center(grown)), "a tap on one pops it")
+	_check_eq(background.pops, 1, "one pop counted")
+	# Left alone they pop by themselves and new ones come: none grows for ever.
+	for step in 400:
+		background._process(0.05)
+	_check_eq(background.pops, 1, "popping by itself is no tap")
+	var biggest := 0.0
+	for step in 400:
+		background._process(0.05)
+		for index in background.pimple_count():
+			biggest = maxf(biggest, background.pimple_radius(index))
+	_check(biggest > 0.0 and biggest <= MenuBackground.RADIUS.y, "new ones keep coming")
+	_check_eq(get_tree().current_scene.name, &"MainMenu", "and the menu stays")
+
+
 func _test_start_and_menu() -> void:
 	reset_save()
 	get_tree().change_scene_to_file(GameState.MENU_SCENE)
 	_check(await _wait_for_scene("MainMenu"), "menu")
-	var how_to: Button = _scene_node("%HowToButton")
-	_check(how_to.text == "So geht's", "menu has So geht's")
-	_check(how_to.size.y >= 96.0, "So geht's is big enough to tap")
+	var how_to: DancingButton = _scene_node("%HowToButton")
+	var play: DancingButton = _scene_node("%PlayButton")
+	_check_eq([play.label, how_to.label], ["Play", "Tutorial"], "menu has Play and Tutorial")
+	_check_eq(
+		[play.symbol, how_to.symbol],
+		[DancingButton.Symbol.PLAY, DancingButton.Symbol.HELP],
+		"each with its symbol"
+	)
+	_check(how_to.size.y >= 96.0, "Tutorial is big enough to tap")
+	await _test_menu_background()
 	await _tap_button("%PlayButton")
 	_check(await _wait_for_scene("Tutorial"), "fresh save: Spielen opens the tutorial")
 	_check(not SaveManager.tutorial_seen(), "only opening it does not count as seen")

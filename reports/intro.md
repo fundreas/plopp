@@ -26,6 +26,18 @@ Afterwards:
   (`_test_music`) and the first start checks in `test_flow.gd`. Not heard and not tried in a
   browser or on a phone.
 
+- [x] Music switched off again by the constant `Intro.MUSIC_ON` (`false`; `true` brings it
+  back). The tests follow the constant.
+
+- [x] Second pass over the pictures after feedback (screenshots `intro_card*.png` renewed):
+  card 1 waves from the elbow with the hand following; card 2 has him close in front and
+  her further back, drawn after photos of her (shoulder-length blond hair, side parting,
+  big smile) in the uniform of the reference photo (open blazer, waistcoat with golden zip,
+  pencil skirt, scarf knotted at the side, name tag); card 3 shows only forehead, eyes and
+  nose (no still mouth while he talks) with one rosy pimple that only breathes
+  (`IntroPimple`); cards 4 and 5 carry that pimple on his forehead; oval glasses, no lines
+  between the teeth.
+
 Now: finished; step 2 report at the end
 
 ## Report for step 1

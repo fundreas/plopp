@@ -1,7 +1,7 @@
 extends Control
-## Main menu: title, the "Spielen" button (the tutorial the first time, then the
-## level select), "So geht's" (the tutorial again) and the two sound switches in
-## the corner (`SoundSwitches`). The music starts here; in a browser it sounds from
+## Main menu: title, the "Play" button (the tutorial the first time, then the
+## level select), "Tutorial" (the tutorial again), both `DancingButton`s, and the
+## two sound switches in the corner (`SoundSwitches`), over the `MenuBackground`. The music starts here; in a browser it sounds from
 ## the first tap on (audio needs a user interaction there).
 ## The very first time the intro comes instead, once the install offer is gone (or
 ## at once without one), and the music only starts when the intro brings the

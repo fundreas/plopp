@@ -32,6 +32,9 @@ var mouth_open: float = 0.0
 var grin: bool = false
 var glasses: bool = false
 var santa_hat: bool = false
+## The big pimple on his forehead (IntroPimple), breathing with `pimple_time`.
+var pimple: bool = false
+var pimple_time: float = 0.0
 var legs: bool = true
 ## 0 open eyes, 1 closed.
 var blink: float = 0.0
@@ -364,8 +367,16 @@ func _draw_collar(canvas: CanvasItem) -> void:
 
 
 func _draw_arm(canvas: CanvasItem, body: Transform2D, arm: int) -> void:
+	# Upper arm and forearm as two straight pieces with round joints: one bent line
+	# would grow a spike at a sharply folded elbow.
 	var points := PackedVector2Array([shoulder(arm), _elbow[arm], _wrist[arm]])
-	IntroPaint.tube(canvas, points, SLEEVE, IntroPaint.HOOD, LINE)
+	for fill_pass in 2:
+		var color := IntroPaint.HOOD if fill_pass == 1 else IntroPaint.INK
+		var thickness := SLEEVE if fill_pass == 1 else SLEEVE + 2.0 * LINE
+		for i in 2:
+			canvas.draw_line(points[i], points[i + 1], color, thickness, true)
+		for point in points:
+			canvas.draw_circle(point, thickness / 2.0, color)
 	# A fold at the elbow and the cuff.
 	var forearm := (_wrist[arm] - _elbow[arm]).normalized()
 	var across := forearm.orthogonal() * (SLEEVE / 2.0 - 4.0)
@@ -466,6 +477,8 @@ func _draw_face_extras(canvas: CanvasItem) -> void:
 				9.0,
 				true
 			)
+	if pimple:
+		IntroPimple.draw(canvas, IntroPimple.FACE_SPOT, IntroPimple.FACE_RADIUS, pimple_time)
 	if grin:
 		_draw_grin(canvas)
 	elif mouth_open > 0.15:
@@ -551,12 +564,6 @@ func _draw_grin(canvas: CanvasItem) -> void:
 	)
 	teeth.append_array(lower_edge)
 	canvas.draw_colored_polygon(teeth, IntroPaint.TEETH)
-	for i in range(-3, 4):
-		var x := center.x + i * 38.0
-		var y := center.y - 10.0 + absf(i) * absf(i) * 3.0
-		canvas.draw_line(
-			Vector2(x, y), Vector2(x, y + 40.0 - absf(i) * 3.0), Color("c9bfa6"), 5.0, true
-		)
 	canvas.draw_polyline(top, IntroPaint.LIP_EDGE, 8.0, true)
 	IntroPaint.outline(canvas, mouth, 8.0)
 	# Dimples at the corners and laugh lines under the eyes.
@@ -598,28 +605,24 @@ func _draw_grin(canvas: CanvasItem) -> void:
 			)
 
 
-## Thick dark frames over the eyes, the lenses lit by the laptop.
+## Thick dark oval frames over the eyes, the lenses lit by the laptop.
 func _draw_glasses(canvas: CanvasItem) -> void:
 	var frame := Color("2b2320")
 	for eye in IntroPaint.EYES:
-		var lens := Rect2(eye + Vector2(-115, -80), Vector2(230, 165))
-		var box := StyleBoxFlat.new()
-		box.bg_color = Color(0.78, 0.9, 1.0, 0.28)
-		box.border_color = frame
-		box.set_border_width_all(24)
-		box.set_corner_radius_all(48)
-		box.anti_aliasing = true
-		canvas.draw_style_box(box, lens)
+		var lens := Rect2(eye + Vector2(-128, -84), Vector2(256, 172))
+		var oval := IntroPaint.ellipse(lens.get_center(), 128.0, 86.0, 0.0, 48)
+		canvas.draw_colored_polygon(oval, Color(0.78, 0.9, 1.0, 0.28))
+		IntroPaint.outline(canvas, oval, 22.0, frame)
 		# The screen's light on the lens: a shine and two lines of code.
 		canvas.draw_line(
-			lens.position + Vector2(50, 46),
-			lens.position + Vector2(80, 32),
+			lens.position + Vector2(62, 52),
+			lens.position + Vector2(94, 36),
 			Color(1, 1, 1, 0.8),
 			10.0,
 			true
 		)
 		for row in 2:
-			var start := lens.position + Vector2(100 + row * 12, 104 + row * 22)
+			var start := lens.position + Vector2(112 + row * 10, 112 + row * 20)
 			canvas.draw_line(
 				start, start + Vector2(60 - row * 24, 0), Color(0.55, 0.95, 0.7, 0.55), 7.0, true
 			)
@@ -627,18 +630,18 @@ func _draw_glasses(canvas: CanvasItem) -> void:
 	var right: Vector2 = IntroPaint.EYES[1]
 	canvas.draw_polyline(
 		IntroPaint.bezier(
-			left + Vector2(110, -30),
-			left + Vector2(130, -56),
-			right + Vector2(-130, -56),
-			right + Vector2(-110, -30),
+			left + Vector2(122, -24),
+			left + Vector2(140, -54),
+			right + Vector2(-140, -54),
+			right + Vector2(-122, -24),
 			8
 		),
 		frame,
 		20.0,
 		true
 	)
-	canvas.draw_line(left + Vector2(-112, -40), Vector2(120, 600), frame, 18.0, true)
-	canvas.draw_line(right + Vector2(112, -40), Vector2(786, 600), frame, 18.0, true)
+	canvas.draw_line(left + Vector2(-124, -22), Vector2(120, 600), frame, 18.0, true)
+	canvas.draw_line(right + Vector2(124, -22), Vector2(786, 600), frame, 18.0, true)
 
 
 func _draw_santa_hat(canvas: CanvasItem) -> void:

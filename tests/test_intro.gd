@@ -11,6 +11,7 @@ func run_tests() -> void:
 	await _test_cards_in_order()
 	await _test_replay()
 	await _test_music()
+	_test_pimple()
 	await _test_wait_for_tap()
 	await _test_without_sound()
 	await _test_card_two()
@@ -99,13 +100,19 @@ func _test_replay() -> void:
 	_check(intro.buttons_shown, "the buttons come back after it")
 
 
-## The intro's own music loops quietly under all cards, whatever the memos do, and
-## obeys the music switch.
+## With Intro.MUSIC_ON the intro's own music loops quietly under all cards, whatever
+## the memos do, and obeys the music switch. Without it no music is started.
 func _test_music() -> void:
 	SoundManager.stop_all()
 	var intro := await _open_intro()
 	var music: AudioStreamPlayer = SoundManager.get_node("Music")
 	_check(SoundManager.has_sound(Intro.MUSIC), "there is music for the intro")
+	if not Intro.MUSIC_ON:
+		_check(not music.playing, "music off in the code: none is started")
+		await _finish_memo(intro)
+		await _tap_button("%NextButton")
+		_check(not music.playing, "nor on card 2")
+		return
 	_check_eq(SoundManager.music_name, Intro.MUSIC, "the intro asks for its music")
 	_check(SoundManager.is_music_playing(), "it plays from card 1 on")
 	_check_eq(music.volume_db, Intro.MUSIC_VOLUME_DB, "at the intro's volume")
@@ -129,6 +136,45 @@ func _test_music() -> void:
 	_check(not music.playing, "started with the music off: it is not started at all")
 	SoundManager.music_on = true
 	_check(SoundManager.is_music_playing(), "switched on: now it plays")
+
+
+## Card 3: the pimple stays where it is and only breathes (it and its cream change
+## size), and his still mouth is out of the picture. Cards 4 and 5 show it on his
+## forehead.
+func _test_pimple() -> void:
+	var card := _loose_card(3)
+	var at: Vector2 = card.call("pimple_center")
+	var radii: Array[float] = []
+	var creams: Array[float] = []
+	var moved := false
+	for i in 60:
+		card.advance(IntroPimple.BREATH_PERIOD / 60.0)
+		radii.append(card.call("pimple_radius"))
+		creams.append(card.call("cream_radius"))
+		moved = moved or not (card.call("pimple_center") as Vector2).is_equal_approx(at)
+	_check(not moved, "card 3: the pimple does not move about")
+	_check(
+		Rect2(Vector2.ZERO, IntroCard.AREA).has_point(at), "card 3: the pimple is in the picture"
+	)
+	var swell: float = radii.max() / radii.min()
+	_check(swell > 1.08 and swell < 1.25, "card 3: the pimple gets a little bigger and smaller")
+	_check(creams.max() / creams.min() > 1.2, "card 3: its cream changes size too")
+	_check(creams.max() < radii.min() * 0.6, "card 3: the cream stays inside the pimple")
+	_check(not card.call("shows", IntroPaint.MOUTH_CENTER), "card 3: the mouth is not shown")
+	for eye in IntroPaint.EYES:
+		_check(card.call("shows", eye), "card 3: the eyes are shown")
+	card.free()
+	for number: int in [4, 5]:
+		var with_pimple := _loose_card(number)
+		var figure: IntroFigure = with_pimple.get("_figure")
+		_check(figure.pimple, "card %d: the pimple on his forehead" % number)
+		with_pimple.free()
+	for number: int in [1, 2]:
+		var without := _loose_card(number)
+		_check(
+			not (without.get("_figure") as IntroFigure).pimple, "card %d: no pimple yet" % number
+		)
+		without.free()
 
 
 func _test_wait_for_tap() -> void:
@@ -245,7 +291,13 @@ func _test_frame_rate() -> void:
 		var what := "frame rate: card %d " % number
 		_check(absf(cards[0].time - cards[1].time) < 1e-4, what + "time")
 		for probe: String in [
-			"mouth_open", "plane_position", "pimple_radius", "pimple_center", "jolt", "fire_sway"
+			"mouth_open",
+			"plane_position",
+			"pimple_radius",
+			"cream_radius",
+			"pimple_center",
+			"jolt",
+			"fire_sway"
 		]:
 			if cards[0].has_method(probe):
 				var one: Variant = cards[0].call(probe)

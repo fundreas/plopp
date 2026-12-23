@@ -1,11 +1,17 @@
 extends IntroCard
-## Card 2: he stands on the left with one index finger raised, next to him his
-## girlfriend, a flight attendant in red, with her trolley; sky behind them. His mouth
+## Card 2: he stands close in front on the left, one index finger raised (so near that
+## his legs are out of the picture); further back on the apron his girlfriend, a flight
+## attendant in red, with her trolley; sky behind them. His mouth
 ## moves while the memo plays. A plane crosses the sky, stays away for a few seconds and
 ## comes again, over and over.
 
-const FIGURE_SCALE := 0.245
-const GROUND_Y := 1095.0
+## He is close: big, his hair's top at HIS_TOP. She stands further back: smaller, her
+## feet on the apron at HER_FEET.
+const FIGURE_SCALE := 0.4
+const HIS_X := 228.0
+const HIS_TOP := 345.0
+const HER_SCALE := 0.205
+const HER_FEET := Vector2(535, 1052)
 ## Seconds the plane needs to cross, and the pause until it comes again.
 const FLY_TIME := 6.5
 const PAUSE_TIME := 3.5
@@ -174,23 +180,21 @@ func _draw_plane(at: Vector2) -> void:
 
 func _draw_picture() -> void:
 	draw_colored_polygon(
-		IntroPaint.ellipse(Vector2(195, GROUND_Y), 120.0, 18.0), Color(0, 0, 0, 0.15)
+		IntroPaint.ellipse(HER_FEET + Vector2(30, 14), 150.0, 16.0), Color(0, 0, 0, 0.15)
 	)
-	draw_colored_polygon(
-		IntroPaint.ellipse(Vector2(490, GROUND_Y), 160.0, 18.0), Color(0, 0, 0, 0.15)
-	)
-	var scale := FIGURE_SCALE
-	# She stands a little behind him, to the right, her trolley beside her.
-	var her := Vector2(
-		462.0 - IntroAttendant.CENTER_X * scale, GROUND_Y - (IntroAttendant.FOOT_Y + 90.0) * scale
-	)
+	var her := HER_FEET - Vector2(IntroAttendant.CENTER_X, IntroAttendant.FOOT_Y + 40.0) * HER_SCALE
 	_attendant.blink = blink_at(time + 1.3, 4.3)
 	_attendant.breath = sin(TAU * time / 3.6 + 1.0) * 6.0
-	_attendant.draw(self, area_transform() * Transform2D(0.0, Vector2(scale, scale), 0.0, her))
-	var his := Vector2(
-		195.0 - IntroPaint.FACE_CENTER_X * scale, GROUND_Y - IntroFigure.FOOT_Y * scale
+	_attendant.draw(
+		self, area_transform() * Transform2D(0.0, Vector2(HER_SCALE, HER_SCALE), 0.0, her)
 	)
-	_figure.set_arm(0, 0.5, 2.45, 0.1, IntroFigure.Hand.POINT)
+	var scale := FIGURE_SCALE
+	var his := Vector2(HIS_X - IntroPaint.FACE_CENTER_X * scale, HIS_TOP - 30.0 * scale)
+	# The raised finger wags a little while he talks.
+	var wag := sin(TAU * talk_time * 1.6) * 0.07 if talking else 0.0
+	var cx := IntroPaint.FACE_CENTER_X
+	var up := Vector2(-0.1, -1.0).rotated(wag).normalized()
+	_figure.pose(0, Vector2(cx - 470, 1790), Vector2(cx - 395, 1370), up, IntroFigure.Hand.POINT)
 	_figure.set_arm(1, 0.12, -0.08, 0.0, IntroFigure.Hand.RELAXED)
 	_figure.blink = blink_at(time)
 	_figure.breath = sin(TAU * time / 3.2) * 6.0

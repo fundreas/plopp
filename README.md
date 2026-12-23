@@ -1,4 +1,4 @@
-# Pickel-Plopp
+# Plopp
 
 Ein kleines Browser-Minispiel (vor allem fürs Handy): Pickel mit beiden Daumen ausdrücken, ruhig
 und gleichmäßig von beiden Seiten. Was zu tun ist, zeigt der Pickel selbst.
@@ -205,7 +205,7 @@ godot --path . --resolution 720x1280 --script tools/screenshots.gd -- reports/sh
 Die Daumen sind in den Bildern als Kreise eingezeichnet (Radius 50 Pixel, etwa ein Daumen).
 
 Spielstand zurücksetzen: `save.json` im Godot-Nutzerordner löschen (Linux:
-`~/.local/share/godot/app_userdata/Pickel-Plopp/`), im Browser die Website-Daten löschen.
+`~/.local/share/godot/app_userdata/Plopp/`), im Browser die Website-Daten löschen.
 
 ## Deployment auf GitHub Pages
 

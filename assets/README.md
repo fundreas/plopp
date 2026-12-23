@@ -100,7 +100,7 @@ Der `SoundManager` spielt diese Namen ab:
 | `fail` | Level ohne Stern beendet oder Figur geflüchtet |
 | `win` | Level mit mindestens einem Stern geschafft |
 | `music` | Hintergrundmusik: startet im Hauptmenü (beim allerersten Start erst nach dem Intro), läuft leise in Schleife über alle Bildschirme |
-| `intro_music` | leise Musik unter allen fünf Karten des Intros, in Schleife; im Menü löst `music` sie ab |
+| `intro_music` | zurzeit abgeschaltet (`MUSIC_ON` in `scripts/intro.gd`); eingeschaltet: leise Musik unter allen fünf Karten des Intros, in Schleife; im Menü löst `music` sie ab |
 | `intro_1` … `intro_5` | die gesprochenen Sprachnachrichten des Intros, eine je Karte (siehe unten) |
 | `grip` | Schleife, solange zwei Daumen einen Pickel halten: ein Zischen (wie Tropfen auf einer heißen Platte), anfangs fast unhörbar, je weiter der Pickel ist, desto lauter (lässt man locker, wird es leiser); stoppt beim Loslassen, Plopp, Zerquetschen, Pause und Levelende |
 
@@ -139,8 +139,8 @@ erzeugt `tools/make_grip_sound.py` aus der Aufnahme (braucht numpy und soundfile
 Beim allerersten Start (nach dem Angebot, das Spiel auf den Home-Bildschirm zu legen) spielt
 das Intro: fünf Karten, jede spricht ihre Nachricht `intro_<n>` von selbst, Karte 1 also
 `intro_1`. Danach erscheinen zwei Buttons, Nochmal (Kreispfeil) und Weiter (Pfeil); Weiter
-auf Karte 5 führt ins Menü, dann startet die Musik. Unter allen Karten läuft leise
-`intro_music` (ein ruhiges Stück ohne aufdringliche Melodie passt, die Stimme soll klar
+auf Karte 5 führt ins Menü, dann startet die Musik. Mit `MUSIC_ON = true` in
+`scripts/intro.gd` (zurzeit `false`) läuft unter allen Karten leise `intro_music` (ein ruhiges Stück ohne aufdringliche Melodie passt, die Stimme soll klar
 darüber liegen; der Musik-Schalter gilt auch dafür). Das Intro kommt auf diesem Gerät nur
 einmal (im Browser der localStorage-Eintrag `intro_seen`, sonst der Schlüssel `intro_seen` im
 Spielstand).

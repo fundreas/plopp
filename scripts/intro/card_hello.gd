@@ -1,21 +1,36 @@
 extends IntroCard
-## Card 1: he stands there, facing the viewer, and waves with one arm stretched up high
-## (the arm swings from the shoulder, the hand a little more).
+## Card 1: he stands there, facing the viewer, and waves with one arm up high: the
+## upper arm stays raised and only sways a little, the forearm swings from the elbow
+## like a wiper, the open hand follows a moment later, and his head tilts along.
 
 const FIGURE_SCALE := 0.29
 ## Where his soles stand (above the buttons).
 const FEET_Y := 1090.0
-## One swing to the side and back (seconds), and how far arm and hand swing (radians).
-const WAVE_PERIOD := 1.1
-const ARM_SWING := 0.2
-const HAND_SWING := 0.38
+## One swing to the side and back (seconds).
+const WAVE_PERIOD := 0.95
+## The raised upper arm (radians from straight down, outwards) and how far it sways.
+const UPPER_ARM := 2.2
+const UPPER_SWAY := 0.06
+## The forearm points up and a little outwards, and swings this far to each side.
+const FOREARM := 3.08
+const FOREARM_SWING := 0.4
+## The hand swings a bit further and this much later (radians of the wave).
+const HAND_SWING := 0.3
+const HAND_LAG := 0.7
 
 var _figure := IntroFigure.new()
 
 
-## The waving arm's angle from straight down (outwards positive), for the tests.
+## The waving forearm's angle from straight down (outwards positive; PI is straight up).
 func arm_angle() -> float:
-	return PI * 0.88 + sin(TAU * time / WAVE_PERIOD) * ARM_SWING
+	return FOREARM + _swing(0.0) * FOREARM_SWING
+
+
+## The wave at `time`, `lag` radians behind: -1 (hand outwards) to 1 (inwards), eased
+## at both ends like a real wrist.
+func _swing(lag: float) -> float:
+	var s := sin(TAU * time / WAVE_PERIOD - lag)
+	return s * (1.5 - 0.5 * s * s)
 
 
 func _draw_background(rect: Rect2) -> void:
@@ -49,9 +64,10 @@ func _draw_picture() -> void:
 	draw_colored_polygon(
 		IntroPaint.ellipse(Vector2(360, FEET_Y), 180.0, 24.0), Color(0.3, 0.2, 0.1, 0.18)
 	)
-	var swing := sin(TAU * time / WAVE_PERIOD)
+	var swing := _swing(0.0)
+	var upper := UPPER_ARM + swing * UPPER_SWAY
 	_figure.set_arm(
-		1, arm_angle(), -0.08 - swing * 0.08, -swing * HAND_SWING, IntroFigure.Hand.OPEN
+		1, upper, arm_angle() - upper, _swing(HAND_LAG) * HAND_SWING, IntroFigure.Hand.OPEN
 	)
 	_figure.set_arm(0, 0.16, -0.1, 0.0, IntroFigure.Hand.RELAXED)
 	_figure.blink = blink_at(time)
@@ -59,8 +75,20 @@ func _draw_picture() -> void:
 	_figure.draw(self, area_transform() * Transform2D(0.0, Vector2(scale, scale), 0.0, top_left))
 	draw_set_transform(area_offset())
 	# Wave marks over the hand, on the side it swings to.
-	var hand := top_left + _figure.wrist(1) * scale + Vector2(0, -30)
-	for i in 3:
-		var a := -2.3 + i * 0.42 + swing * 0.2
-		var mark := Vector2(cos(a), sin(a))
-		draw_line(hand + mark * 75.0, hand + mark * 102.0, IntroPaint.INK, 6.0, true)
+	var hand := top_left + _figure.wrist(1) * scale + Vector2(0, -34)
+	for side: float in [-1.0, 1.0]:
+		# Two small bows on the side the hand just left.
+		var strength := clampf(-side * swing, 0.0, 1.0)
+		for i in 2:
+			var radius := 70.0 + i * 20.0
+			var middle := -PI / 2.0 + side * 0.95
+			draw_arc(
+				hand,
+				radius,
+				middle - 0.28,
+				middle + 0.28,
+				8,
+				Color(IntroPaint.INK, strength * 0.8),
+				5.0,
+				true
+			)

@@ -1,4 +1,6 @@
-# Pickel-Plopp
+# Plopp
+
+The app is called "Plopp" (title, home screen name, project name); it was "Pickel-Plopp" before.
 
 A small browser minigame (mainly for phones) in which the player pops pimples on a comic face with
 two thumbs: each thumb presses its side of the pimple, the head comes out slowly while both sides
@@ -177,11 +179,19 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
   `pause()` (so nothing happens after the end or outside a round or the tutorial). Back, the
   sound comes back and the dialog stays open. Outside a browser `Game` also pauses on
   `NOTIFICATION_APPLICATION_FOCUS_OUT` (sound stays).
-- `DancingButton` (`scripts/dancing_button.gd`): the main menu's two buttons. Each has its own
-  colour (`fill`, the theme's boxes recoloured) and dances like an old cartoon figure: squash
+- `MenuBackground` (`scripts/menu_background.gd`, the menu's `%Background`): a warm sky with
+  turning rays on which a few pimples (three slots, each pausing between two) come up at random
+  places, grow, ripen and pop by themselves; a
+  tap pops one early (`pop_at`, sound `pop`). `DancingButton` (`scripts/dancing_button.gd`): the main menu's two buttons
+  ("Play" orange with a triangle, "Tutorial" red with a question mark: `label` and `symbol` are
+  drawn by the script, the Button's own text stays empty; these two are English on the user's
+  wish). Each has its own colour (`fill`, the theme's boxes recoloured) and dances like an old cartoon figure: squash
   and stretch on its bottom edge in a beat, a sway over two beats, `offbeat` so neighbours differ;
   held down it ducks. Scale and rotation are set every frame (a container resets them when it
   sorts).
+- Font: Fredoka (OFL, `assets/ui/fonts/`), semi-bold through `assets/ui/font.tres` (a
+  `FontVariation`), set once as the project's `gui/theme/custom_font`: every Control and
+  `ThemeDB.fallback_font` (what `Style.draw_text` draws with) use it.
 - `Style` (`scripts/style.gd`): shared colours, rounded panel style boxes, outlined text and the
   thumb symbol; HUD, hints, pimples and tutorial use it. No image files for any of it.
 - Pacing: a round starts with `LevelData.pimples_at_start` (1); a new pimple comes when fewer
@@ -196,7 +206,8 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
   `%HomeButton` (house: marks it seen, back to the menu), `%NextButton` (arrow), and the game's
   pause button with the same dialog (its "Menü" marks the tutorial seen as well).
 - Intro (`INTRO_PLAN.md`; `scenes/intro.tscn`, `Intro`, cards in `scripts/intro/`, drawn by
-  code, his head is `face_neutral.svg`): five cards, each plays its memo `intro_<n>` on the
+  code, his head is `face_neutral.svg`; `IntroPimple` is the story's one pimple, huge on card 3
+  and on his forehead on cards 4 and 5): five cards, each plays its memo `intro_<n>` on the
   intro's own `%MemoPlayer` by itself; when it is over (stream length + `MEMO_TAIL` of
   `advance()` time, not the player's signal) replay and next pop in; next on card 5 emits
   `finished`. In a browser before any audio context runs (`Intro.needs_tap()`, opened from the
@@ -204,7 +215,8 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
   `SaveManager.intro_seen()` is false, starts no music and calls `GameState.show_intro()` once
   `InstallPrompt` emits `closed` (at once, deferred, when no offer shows); `show_intro()`
   connects `finished` to `GameState.finish_intro()` (note it seen, back to the menu, which
-  starts the music). `Intro.start` plays the intro's own music under all cards
+  starts the music). With `Intro.MUSIC_ON` (a constant, currently `false`: no music in the intro) `Intro.start`
+  plays the intro's own music under all cards
   (`SoundManager.play_music(Intro.MUSIC, Intro.MUSIC_VOLUME_DB)`: `intro_music`, quieter than
   the game's, obeying the music switch); the menu's `play_music("music")` replaces it
   (`play_music` swaps pieces with stop and play and sets the volume; `SoundManager.music_name`
