@@ -11,7 +11,9 @@ config_version=5
 [application]
 
 config/name="Plopp"
-run/main_scene="res://scenes/main_menu.tscn"
+run/main_scene="res://scenes/splash.tscn"
+boot_splash/bg_color=Color(1, 0.8, 0.64, 1)
+boot_splash/show_image=false
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://assets/ui/icon.svg"
 

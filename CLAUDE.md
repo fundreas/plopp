@@ -31,12 +31,15 @@ to Web, hosted statically.
 - The Web build is a home screen app (PWA, export preset options `progressive_web_app/*`):
   manifest with `display: standalone` and portrait, a service worker that caches all files
   (cache first: a new deploy arrives one start late; a local test server needs a fresh port after
-  each export), icons from the project icon `assets/ui/icon.svg`. The preset's `html/head_include`
-  holds the Apple meta tags and a script that keeps Chrome's `beforeinstallprompt` event as
-  `window.ploppInstall`, and one that silences a hidden page: a hidden page runs no frames, so
+  each export), icons from the project icon `assets/ui/icon.svg`. The page is `web/shell.html`
+  (`html/custom_html_shell`): the loading screen "Fundreas presents" with a progress bar,
+  shown at least 1.4 s and until the splash scene calls `window.ploppReady()` (or 4 s after the
+  engine started); Godot's own boot splash image is off, its colour matches. There is no
+  install offer in the game any more. The preset's `html/head_include`
+  holds the Apple meta tags and a script that silences a hidden page: a hidden page runs no frames, so
   it wraps the `AudioContext` constructor (the engine's contexts end up in `window.ploppAudio`),
   `suspend()`s them on `visibilitychange`/`pagehide` and `resume()`s them when visible again
-  (`pageshow`), or on the next touch, click or key if the browser refused (iOS). A third
+  (`pageshow`), or on the next touch, click or key if the browser refused (iOS). Another
   script makes buffer sources made while `window.ploppLoopStart` is true loop natively (grip sound). Never pause and
   resume the music stream for this: in the Web build `stream_paused = false` on a playing
   sample starts a second copy.
@@ -52,7 +55,7 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
   (incl. `SCRIPT`/`USER` variants) or reporting a missing resource is a failure.
 - Takes a few seconds. Extend this script when a step adds a check.
 - `tests/run_tests.gd` (launcher) → `tests/test_suite.gd` (runner) → suites `test_pimples.gd`,
-  `test_game.gd`, `test_thumbs.gd`, `test_flow.gd`, `test_tutorial.gd`, `test_install.gd`, `test_grip_sound.gd`, `test_intro.gd`, all extending `test_base.gd` (shared helpers, `_check`). Add
+  `test_game.gd`, `test_thumbs.gd`, `test_flow.gd`, `test_tutorial.gd`, `test_grip_sound.gd`, `test_intro.gd`, all extending `test_base.gd` (shared helpers, `_check`). Add
   checks to the suite that fits; a new suite goes into `SUITES` in `test_suite.gd`. gdlint caps
   files at 1000 lines and classes at 20 public methods (`Pimple` and `Game` are near it: prefer
   private helpers or read-only properties). The launcher loads the runner after the first frame on purpose: a `--script`
@@ -90,7 +93,7 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
 ## Architecture
 
 - `GameState` (autoload): levels (`data/levels/levels.tres`, a `LevelList`), current level,
-  balancing, last result, unlocking, scene changes ("Spielen" = `start_playing()`: the tutorial
+  balancing, last result, unlocking, scene changes (`start_from_splash()`; "Spielen" = `start_playing()`: the tutorial
   until it was seen, then the level select). `SaveManager` (autoload): best score/stars per
   level id and the tutorial version last seen in `user://save.json` (`{"version": 1, "levels":
   {...}, "tutorial_seen": 2, "music": true, "effects": true, "intro_seen": true}`; the two `IconButton`s of `SoundSwitches` (in the menu and the pause dialog; speaker =
@@ -154,13 +157,12 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
   behind, small back arrow on the side ahead), the magnifier (`magnify`), pops, crater, smear,
   sore spots. It never changes the rules. There is no bar: `Game.TOP_AREA` (the HUD's bottom) is
   where floating texts stop; the figure fills the width under the HUD.
-- `InstallPrompt` (`scenes/install_prompt.tscn`, a child of the main menu): the offer to put the
-  game on the home screen, laid over the menu once per start, only in a browser tab
-  (`offer_for`: nothing outside a browser or when started from the home screen, `ASK` where the
-  browser handed over its install dialog, `STEPS` on iOS, which has none: "Installieren" shows
-  the steps via "Teilen"; other browsers get no offer). "Überspringen"/"Weiter" closes it. A
-  JavaScript boolean arrives in Godot as a number: ask for text (`_js_true`). Tests call
-  `open(offer)`; nodes inside it are `%InstallPrompt/%InstallButton` from the menu.
+- `Splash` (`scenes/splash.tscn`, the main scene): the title "Plopp" whose "o" is a big
+  ripe pimple, no words besides. A tap anywhere (a touch or click that began on it, or the
+  accept key; taken in `_input`, before the GUI) pops it (`pop()`, sound `pop`); after
+  `Splash.POP_TIME` its content covers the screen and `GameState.start_from_splash()` goes to
+  the intro (until it was played to its end once) or the menu. `advance(delta)` drives it. The
+  tap is also the user gesture a browser wants for sound, so the intro's memo plays at once.
 - Pause: `%PauseButton` (an `IconButton`, kind `PAUSE`, under the HUD's right end, in
   the tutorial too) and the back navigation open `PauseMenu` (`scenes/pause_menu.tscn`, last child of
   `game.tscn`) through `Game.pause()` (drops the held grip first; nothing after
@@ -210,20 +212,17 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
   and on his forehead on cards 4 and 5): five cards, each plays its memo `intro_<n>` on the
   intro's own `%MemoPlayer` by itself; when it is over (stream length + `MEMO_TAIL` of
   `advance()` time, not the player's signal) replay and next pop in; next on card 5 emits
-  `finished`. In a browser before any audio context runs (`Intro.needs_tap()`, opened from the
-  home screen) card 1 waits under a play button. Start flow: the main menu, while
-  `SaveManager.intro_seen()` is false, starts no music and calls `GameState.show_intro()` once
-  `InstallPrompt` emits `closed` (at once, deferred, when no offer shows); `show_intro()`
+  `finished`. In a browser before any audio context runs (`Intro.needs_tap()`) card 1 waits
+  under a play button (after the splash's tap one runs). Start flow: the splash's tap, while
+  `SaveManager.intro_seen()` is false, leads to `GameState.show_intro()`, which
   connects `finished` to `GameState.finish_intro()` (note it seen, back to the menu, which
-  starts the music). With `Intro.MUSIC_ON` (a constant, currently `false`: no music in the intro) `Intro.start`
+  starts the music; the menu always does). With `Intro.MUSIC_ON` (a constant, `true`; `false` means no music in the intro) `Intro.start`
   plays the intro's own music under all cards
   (`SoundManager.play_music(Intro.MUSIC, Intro.MUSIC_VOLUME_DB)`: `intro_music`, quieter than
   the game's, obeying the music switch); the menu's `play_music("music")` replaces it
   (`play_music` swaps pieces with stop and play and sets the volume; `SoundManager.music_name`
   is the piece asked for). The game's music is never started before or during the intro, not
-  paused. The offer shows
-  once per start (`InstallPrompt.asked`); tests pick the start's offer with
-  `InstallPrompt.start_offer`. `SoundManager.left` needs no dialog here; outside a browser
+  paused. `SoundManager.left` needs no dialog here; outside a browser
   `Intro.advance` pauses the memo and stands still while `SoundManager.away` (in the browser a
   hidden page runs no frames, and `stream_paused` would start a second copy). Opened directly
   (`godot --path . res://scenes/intro.tscn`, tests, `tools/intro_screenshots.gd`) it ends

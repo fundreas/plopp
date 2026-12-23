@@ -32,7 +32,7 @@ Alternativ direkt von der Kommandozeile:
 godot --editor --path .
 ```
 
-Das Spiel startet mit F5 (Hauptszene `scenes/main_menu.tscn`). Die Basisauflösung ist 720 × 1280
+Das Spiel startet mit F5 (Hauptszene `scenes/splash.tscn`: der Titel, ein Tipp darauf führt beim allerersten Mal ins Intro, sonst ins Menü). Im Web-Build zeigt davor die Seite `web/shell.html` den Ladebildschirm "Fundreas presents". Die Basisauflösung ist 720 × 1280
 (Hochformat); am Desktop öffnet sich das Fenster verkleinert mit 450 × 800. Das Spiel ist ein
 Handy-Spiel: Mit der Maus lassen sich nur Menüs bedienen und Mitesser wegwischen. Touch und Maus
 werden getrennt behandelt („Emulate Touch From Mouse“ ist aus).

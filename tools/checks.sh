@@ -128,9 +128,15 @@ check_web_export() {
 	done
 	# Opened from the home screen the game has no address bar or browser buttons.
 	if ! grep -q '"display":"standalone"' build/web/index.manifest.json ||
-		! grep -q 'apple-mobile-web-app-capable' build/web/index.html ||
-		! grep -q 'window.ploppInstall' build/web/index.html; then
-		echo ">> the Web build lacks the home screen app parts (standalone, install script)"
+		! grep -q 'apple-mobile-web-app-capable' build/web/index.html; then
+		echo ">> the Web build lacks the home screen app parts (standalone, Apple meta tags)"
+		ok=1
+	fi
+	# The page is web/shell.html: the loading screen, taken away by the splash scene.
+	if ! grep -q 'id="loader-name">Fundreas<' build/web/index.html ||
+		! grep -q 'window.ploppReady' build/web/index.html ||
+		grep -q '\$GODOT_' build/web/index.html; then
+		echo ">> the Web build lacks the loading screen of web/shell.html (or a placeholder is left)"
 		ok=1
 	fi
 	# A hidden page runs no frames: the page itself silences the audio context.

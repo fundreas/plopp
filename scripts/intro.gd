@@ -35,8 +35,8 @@ const MEMO_TAIL := 0.3
 const MIN_SHOW := 1.5
 const FADE_TIME := 0.3
 const POP_TIME := 0.25
-## Whether music plays under the cards: set to true to switch it on.
-const MUSIC_ON := false
+## Whether music plays under the cards: set to false to switch it off.
+const MUSIC_ON := true
 ## That music, well below the voice.
 const MUSIC := "intro_music"
 const MUSIC_VOLUME_DB := -18.0
@@ -106,7 +106,7 @@ func _exit_tree() -> void:
 
 ## True when the memo cannot sound before the player touches the page: only in a
 ## browser, and only while none of the engine's audio contexts runs yet (after the
-## install offer's tap it does; opened from the home screen it does not).
+## splash's tap one does).
 static func needs_tap() -> bool:
 	if not OS.has_feature("web"):
 		return false

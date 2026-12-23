@@ -17,7 +17,7 @@ func run_tests() -> void:
 	await _test_flow()
 	await _test_first_start()
 	await _test_second_start()
-	await _test_first_start_without_offer()
+	await _test_splash_taps()
 
 
 func _test_save_round_trip() -> void:
@@ -619,40 +619,44 @@ func _intro_music_right() -> bool:
 
 
 ## True while the music player plays at all (also paused): the music must not be
-## started under the install offer, not merely paused.
+## started under the splash, not merely paused.
 func _music_started() -> bool:
 	return (SoundManager.get_node("Music") as AudioStreamPlayer).playing
 
 
-## A new start of the app: nothing plays, the offer has its turn, the menu opens.
-## Returns whether the scene `first` shows (the menu, or the intro it changes to).
-func _new_start(offer: int, first: String = "MainMenu") -> bool:
+## A new start of the app: nothing plays, the main scene (the splash) opens.
+func _new_start() -> bool:
 	SoundManager.music_on = true
 	SoundManager.effects_on = true
 	SoundManager.stop_all()
-	InstallPrompt.asked = false
-	InstallPrompt.start_offer = offer
-	GameState.go_to_menu()
-	var shown: bool = await _wait_for_scene(first)
-	InstallPrompt.start_offer = -1
-	return shown
+	get_tree().change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
+	return await _wait_for_scene("Splash")
 
 
-## The very first start in a browser tab: the install offer over the menu, then the
-## intro with its own music, after its last card the menu with the game's music. The intro is
-## remembered in the save.
+## Taps the splash's pimple with a real touch.
+func _tap_splash() -> void:
+	var center := (get_tree().current_scene as Splash).pimple_center()
+	await _send_touch(0, true, center)
+	await _send_touch(0, false, center)
+
+
+## The very first start: the splash waits for a tap, then the intro, after its last
+## card the menu with the game's music. The intro is remembered in the save.
 func _test_first_start() -> void:
 	reset_save(false)
 	_check(SoundManager.has_sound("music"), "first start: there is music")
-	_check(await _new_start(InstallPrompt.Offer.STEPS), "first start: the menu opens")
-	_check(_scene_node("%InstallPrompt").visible, "first start: the install offer shows")
-	for i in 10:
-		await get_tree().process_frame
-	_check_eq(get_tree().current_scene.name, "MainMenu", "first start: no intro under the offer")
-	_check(not _music_started(), "first start: no music under the offer")
-	await _tap_button("%InstallPrompt/%InstallButton")
-	await _tap_button("%InstallPrompt/%InstallSkipButton")
-	_check(await _wait_for_scene("Intro"), "first start: after the offer the intro")
+	_check(await _new_start(), "first start: the splash opens")
+	var splash := get_tree().current_scene as Splash
+	var rect := Rect2(Vector2.ZERO, splash.size)
+	_check(rect.has_point(splash.pimple_center()), "first start: the pimple is on the screen")
+	await get_tree().create_timer(Splash.POP_TIME + 0.3).timeout
+	_check_eq(get_tree().current_scene.name, "Splash", "first start: the splash waits for a tap")
+	_check(not splash.popped, "first start: nothing pops by itself")
+	_check(not _music_started(), "first start: no music on the splash")
+	await _tap_splash()
+	_check(splash.popped, "first start: the tap pops the pimple")
+	_check_eq(get_tree().current_scene.name, "Splash", "first start: the pop shows first")
+	_check(await _wait_for_scene("Intro"), "first start: after the pop the intro")
 	var intro := get_tree().current_scene as Intro
 	intro.set_process(false)
 	_check(intro.memo_playing, "first start: card 1 speaks by itself")
@@ -673,7 +677,6 @@ func _test_first_start() -> void:
 	_check(_music_is("music"), "first start: the game's music starts in the menu")
 	var music_player := SoundManager.get_node("Music") as AudioStreamPlayer
 	_check_eq(music_player.volume_db, SoundManager.MUSIC_VOLUME_DB, "first start: at its volume")
-	_check(not _scene_node("%InstallPrompt").visible, "first start: the offer does not come back")
 	for i in 10:
 		await get_tree().process_frame
 	_check_eq(get_tree().current_scene.name, "MainMenu", "first start: the menu stays")
@@ -685,8 +688,11 @@ func _test_first_start() -> void:
 func _test_second_start() -> void:
 	SaveManager.reload()
 	_check(SaveManager.intro_seen(), "second start: the save knows the intro")
-	_check(await _new_start(InstallPrompt.Offer.NONE), "second start: the menu opens")
-	_check(_music_is("music"), "second start: the game's music plays at once")
+	_check(await _new_start(), "second start: the splash opens")
+	_check(not _music_started(), "second start: no music on the splash")
+	await _tap_splash()
+	_check(await _wait_for_scene("MainMenu"), "second start: the tap leads to the menu")
+	_check(_music_is("music"), "second start: the game's music plays in the menu")
 	for i in 10:
 		await get_tree().process_frame
 	_check_eq(get_tree().current_scene.name, "MainMenu", "second start: no intro")
@@ -695,14 +701,37 @@ func _test_second_start() -> void:
 	reset_save()
 
 
-## Without an offer (outside a browser, or started from the home screen) the intro
-## comes at once, with its own music.
-func _test_first_start_without_offer() -> void:
-	reset_save(false)
-	_check(await _new_start(InstallPrompt.Offer.NONE, "Intro"), "no offer: the intro at once")
-	_check(InstallPrompt.asked, "no offer: the menu gave the offer its turn first")
-	_check(_intro_music_right(), "no offer: the intro's music (if on) in the intro")
-	_check_eq((get_tree().current_scene as Intro).card_number, 1, "no offer: card 1")
+## What counts as a tap on the splash: a touch or click that began on it, or the
+## accept key; only once.
+func _test_splash_taps() -> void:
 	reset_save()
-	GameState.go_to_menu()
-	_check(await _wait_for_scene("MainMenu"), "no offer: back to the menu")
+	_check(await _new_start(), "splash: opens")
+	var splash := get_tree().current_scene as Splash
+	await _send_touch(0, false, splash.pimple_center())
+	_check(not splash.popped, "splash: a finger lifting that never landed is no tap")
+	await _send_touch(0, true, Vector2(40.0, 40.0))
+	_check(not splash.popped, "splash: nothing while the finger is down")
+	var finishes: Array[int] = [0]
+	splash.finished.connect(func() -> void: finishes[0] += 1)
+	await _send_touch(0, false, Vector2(40.0, 40.0))
+	_check(splash.popped, "splash: a tap anywhere pops it")
+	splash.pop()
+	_check(await _wait_for_scene("MainMenu"), "splash: on to the menu")
+	_check_eq(finishes[0], 1, "splash: it finishes once")
+	_check(await _new_start(), "splash: opens again")
+	splash = get_tree().current_scene as Splash
+	await _send_mouse(true, splash.pimple_center())
+	await _send_mouse(false, splash.pimple_center())
+	_check(splash.popped, "splash: a mouse click pops it")
+	_check(await _wait_for_scene("MainMenu"), "splash: the click leads to the menu")
+	_check(await _new_start(), "splash: opens a third time")
+	splash = get_tree().current_scene as Splash
+	splash.set_process(false)
+	splash.advance(10.0)
+	_check_eq(get_tree().current_scene.name, "Splash", "splash: time alone does not leave it")
+	splash.pop()
+	splash.advance(Splash.POP_TIME - 0.01)
+	await get_tree().process_frame
+	_check_eq(get_tree().current_scene.name, "Splash", "splash: the pop takes its time")
+	splash.advance(0.02)
+	_check(await _wait_for_scene("MainMenu"), "splash: then the menu")

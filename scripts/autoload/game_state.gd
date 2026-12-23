@@ -92,8 +92,16 @@ func finish_tutorial() -> void:
 	go_to_level_select()
 
 
-## The intro (INTRO_PLAN.md), the very first time: the main menu changes to it once
-## the install offer is gone. Its end leads to finish_intro().
+## After the tap on the splash (the main scene): the intro until it was played to
+## its end once, afterwards the menu.
+func start_from_splash() -> void:
+	if SaveManager.intro_seen():
+		go_to_menu()
+	else:
+		show_intro()
+
+
+## The intro (INTRO_PLAN.md), the very first time. Its end leads to finish_intro().
 func show_intro() -> void:
 	var intro: Node = (load(INTRO_SCENE) as PackedScene).instantiate()
 	intro.connect(&"finished", finish_intro)

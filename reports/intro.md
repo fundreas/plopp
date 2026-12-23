@@ -38,6 +38,12 @@ Afterwards:
   (`IntroPimple`); cards 4 and 5 carry that pimple on his forehead; oval glasses, no lines
   between the teeth.
 
+- [x] Music on again (`Intro.MUSIC_ON = true`) with another piece: "Azure" by Kistol (smooth
+  jazz with vibraphone, tagged Christmas and snow), CC-BY 4.0,
+  https://opengameart.org/content/azure. The first 100 s, faded out over the last 4 s, raised
+  by 4.5 dB, Vorbis quality 0.3. Unlike the other sounds it needs its author named.
+  Not heard.
+
 Now: finished; step 2 report at the end
 
 ## Report for step 1
