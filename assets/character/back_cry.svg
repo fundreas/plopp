@@ -1,25 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="600" height="800" viewBox="0 0 600 800">
   <!-- arms -->
   <path d="M 70 360 Q 20 420 28 560 Q 32 690 60 790 L 118 790 Q 100 640 112 470 Z"
-        fill="#f4c7a1" stroke="#4a2c1d" stroke-width="6" stroke-linejoin="round"/>
+        fill="#f9d2b8" stroke="#4a2c1d" stroke-width="6" stroke-linejoin="round"/>
   <path d="M 530 360 Q 580 420 572 560 Q 568 690 540 790 L 482 790 Q 500 640 488 470 Z"
-        fill="#f4c7a1" stroke="#4a2c1d" stroke-width="6" stroke-linejoin="round"/>
+        fill="#f9d2b8" stroke="#4a2c1d" stroke-width="6" stroke-linejoin="round"/>
   <!-- torso -->
   <path d="M 252 262 L 252 300 Q 140 312 92 350 Q 62 380 80 460 Q 100 560 112 640 L 118 800
            L 482 800 L 488 640 Q 500 560 520 460 Q 538 380 508 350 Q 460 312 348 300 L 348 262 Z"
-        fill="#f4c7a1" stroke="#4a2c1d" stroke-width="6" stroke-linejoin="round"/>
+        fill="#f9d2b8" stroke="#4a2c1d" stroke-width="6" stroke-linejoin="round"/>
   <!-- shoulder blades and spine -->
-  <path d="M 160 400 Q 200 380 250 410 Q 245 470 205 505" fill="none" stroke="#c9906b" stroke-width="5" stroke-linecap="round"/>
-  <path d="M 440 400 Q 400 380 350 410 Q 355 470 395 505" fill="none" stroke="#c9906b" stroke-width="5" stroke-linecap="round"/>
-  <path d="M 300 320 Q 294 520 300 790" fill="none" stroke="#c9906b" stroke-width="5" stroke-linecap="round"/>
+  <path d="M 160 400 Q 200 380 250 410 Q 245 470 205 505" fill="none" stroke="#dba383" stroke-width="5" stroke-linecap="round"/>
+  <path d="M 440 400 Q 400 380 350 410 Q 355 470 395 505" fill="none" stroke="#dba383" stroke-width="5" stroke-linecap="round"/>
+  <path d="M 300 320 Q 294 520 300 790" fill="none" stroke="#dba383" stroke-width="5" stroke-linecap="round"/>
   <!-- trousers waistband -->
   <path d="M 116 760 Q 300 778 484 760 L 484 800 L 116 800 Z" fill="#3d5a80" stroke="#4a2c1d" stroke-width="6"/>
   <!-- ears -->
   <ellipse cx="188" cy="160" rx="24" ry="40" fill="#e8604f" stroke="#4a2c1d" stroke-width="6"/>
   <ellipse cx="412" cy="160" rx="24" ry="40" fill="#e8604f" stroke="#4a2c1d" stroke-width="6"/>
   <!-- back of the head -->
-  <ellipse cx="300" cy="150" rx="112" ry="128" fill="#6b3e26" stroke="#4a2c1d" stroke-width="6"/>
-  <path d="M 250 60 Q 300 100 290 150 M 330 70 Q 360 120 340 170" fill="none" stroke="#4f2c1b" stroke-width="5" stroke-linecap="round"/>
+  <ellipse cx="300" cy="150" rx="112" ry="128" fill="#e8873a" stroke="#4a2c1d" stroke-width="6"/>
+  <path d="M 250 60 Q 300 100 290 150 M 330 70 Q 360 120 340 170" fill="none" stroke="#b9601f" stroke-width="5" stroke-linecap="round"/>
   <!-- cry: tears flying off both sides, trembling outline, pain star -->
   <path d="M 178 200 Q 120 210 92 250 Q 110 262 128 246 Q 150 226 182 214 Z" fill="#8fd3ff" stroke="#4a90c2" stroke-width="3"/>
   <path d="M 422 200 Q 480 210 508 250 Q 490 262 472 246 Q 450 226 418 214 Z" fill="#8fd3ff" stroke="#4a90c2" stroke-width="3"/>

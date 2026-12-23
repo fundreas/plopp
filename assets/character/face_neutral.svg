@@ -1,32 +1,68 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="600" height="800" viewBox="0 0 600 800">
+  <!-- hoodie -->
+  <path d="M 40 800 Q 60 690 190 672 L 410 672 Q 540 690 560 800 Z"
+        fill="#6f6c4b" stroke="#45432d" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M 150 800 Q 170 730 215 712 M 450 800 Q 430 730 385 712" fill="none"
+        stroke="#45432d" stroke-width="5" stroke-linecap="round"/>
   <!-- ears -->
-  <ellipse cx="72" cy="440" rx="42" ry="68" fill="#f4c7a1" stroke="#4a2c1d" stroke-width="6"/>
-  <ellipse cx="528" cy="440" rx="42" ry="68" fill="#f4c7a1" stroke="#4a2c1d" stroke-width="6"/>
-  <path d="M 72 405 Q 92 440 72 475" fill="none" stroke="#4a2c1d" stroke-width="4"/>
-  <path d="M 528 405 Q 508 440 528 475" fill="none" stroke="#4a2c1d" stroke-width="4"/>
+  <ellipse cx="68" cy="440" rx="44" ry="70" fill="#f9d2b8" stroke="#4a2c1d" stroke-width="6"/>
+  <ellipse cx="532" cy="440" rx="44" ry="70" fill="#f9d2b8" stroke="#4a2c1d" stroke-width="6"/>
+  <path d="M 66 402 Q 90 440 68 478" fill="none" stroke="#4a2c1d" stroke-width="4" stroke-linecap="round"/>
+  <path d="M 534 402 Q 510 440 532 478" fill="none" stroke="#4a2c1d" stroke-width="4" stroke-linecap="round"/>
   <!-- head -->
-  <ellipse cx="300" cy="440" rx="235" ry="300" fill="#f4c7a1" stroke="#4a2c1d" stroke-width="6"/>
-  <!-- hair -->
-  <path d="M 68 360 C 40 170 170 70 300 78 C 440 70 565 170 532 360
-           C 515 280 485 230 440 215 C 420 240 380 228 360 205
-           C 330 232 280 230 255 205 C 230 232 185 236 165 212
-           C 120 232 85 285 68 360 Z"
-        fill="#6b3e26" stroke="#4a2c1d" stroke-width="6" stroke-linejoin="round"/>
+  <ellipse cx="300" cy="440" rx="235" ry="300" fill="#f9d2b8" stroke="#4a2c1d" stroke-width="6"/>
+  <!-- stubble beard: jaw, chin and moustache -->
+  <path d="M 74 520 A 235 300 0 0 0 526 520
+           C 505 600 462 652 418 640 Q 412 590 388 566 Q 300 536 212 566
+           Q 188 590 182 640 C 138 652 95 600 74 520 Z"
+        fill="#e8873a" opacity="0.5"/>
+  <path d="M 120 610 l 6 10 M 150 650 l 7 9 M 190 682 l 6 10 M 235 706 l 4 11 M 300 716 l 0 11
+           M 365 706 l -4 11 M 410 682 l -6 10 M 450 650 l -7 9 M 480 610 l -6 10
+           M 250 560 l -3 9 M 350 560 l 3 9 M 270 690 l 2 10 M 330 690 l -2 10
+           M 215 650 l 4 10 M 385 650 l -4 10"
+        fill="none" stroke="#b9601f" stroke-width="4" stroke-linecap="round" opacity="0.75"/>
+  <!-- hoodie strings -->
+  <path d="M 262 745 L 256 800 M 338 745 L 344 800" fill="none" stroke="#45432d" stroke-width="6"
+        stroke-linecap="round"/>
+  <!-- hair: tousled on top, short sides, high temples -->
+  <path d="M 66 388 C 34 250 84 138 168 108 L 156 70 L 212 92 L 232 46 L 284 82 L 322 36
+           L 354 82 L 402 52 L 410 98 L 458 78 L 450 122 C 520 152 566 256 534 388
+           Q 520 316 480 272 Q 452 200 398 184 Q 350 216 300 198 Q 250 216 202 184
+           Q 148 200 120 272 Q 80 316 66 388 Z"
+        fill="#e8873a" stroke="#4a2c1d" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M 150 190 Q 190 130 250 120 M 290 150 Q 310 110 345 100 M 380 150 Q 420 125 462 160"
+        fill="none" stroke="#f6ad66" stroke-width="6" stroke-linecap="round"/>
+  <path d="M 92 310 Q 92 250 120 210 M 508 310 Q 508 250 480 210" fill="none" stroke="#b9601f"
+        stroke-width="5" stroke-linecap="round"/>
   <!-- nose -->
-  <path d="M 300 405 Q 268 478 292 498 Q 312 510 332 494" fill="none" stroke="#4a2c1d"
+  <path d="M 296 400 Q 262 476 286 500 Q 310 514 336 496" fill="none" stroke="#4a2c1d"
         stroke-width="6" stroke-linecap="round"/>
-  <ellipse cx="168" cy="540" rx="48" ry="30" fill="#ee8f8f" opacity="0.35"/>
-  <ellipse cx="432" cy="540" rx="48" ry="30" fill="#ee8f8f" opacity="0.35"/>
+  <!-- cheeks and freckles -->
+  <ellipse cx="166" cy="512" rx="50" ry="30" fill="#f08a8a" opacity="0.32"/>
+  <ellipse cx="434" cy="512" rx="50" ry="30" fill="#f08a8a" opacity="0.32"/>
+  <g fill="#d68c5e" opacity="0.8">
+    <circle cx="140" cy="498" r="4"/><circle cx="165" cy="486" r="4"/><circle cx="190" cy="502" r="4"/>
+    <circle cx="160" cy="520" r="3.5"/><circle cx="410" cy="502" r="4"/><circle cx="435" cy="486" r="4"/>
+    <circle cx="460" cy="498" r="4"/><circle cx="440" cy="520" r="3.5"/>
+    <circle cx="262" cy="452" r="3.5"/><circle cx="338" cy="452" r="3.5"/>
+  </g>
   <!-- brows -->
-  <path d="M 170 312 Q 215 292 258 308" fill="none" stroke="#4a2c1d" stroke-width="10" stroke-linecap="round"/>
-  <path d="M 342 308 Q 385 292 430 312" fill="none" stroke="#4a2c1d" stroke-width="10" stroke-linecap="round"/>
+  <path d="M 166 316 Q 212 292 258 306" fill="none" stroke="#b9601f" stroke-width="10" stroke-linecap="round"/>
+  <path d="M 342 306 Q 388 292 434 316" fill="none" stroke="#b9601f" stroke-width="10" stroke-linecap="round"/>
   <!-- eyes -->
-  <ellipse cx="215" cy="365" rx="42" ry="30" fill="#ffffff" stroke="#4a2c1d" stroke-width="5"/>
-  <ellipse cx="385" cy="365" rx="42" ry="30" fill="#ffffff" stroke="#4a2c1d" stroke-width="5"/>
-  <circle cx="222" cy="368" r="14" fill="#3b2418"/>
-  <circle cx="378" cy="368" r="14" fill="#3b2418"/>
-  <circle cx="227" cy="362" r="4" fill="#ffffff"/>
-  <circle cx="383" cy="362" r="4" fill="#ffffff"/>
-  <!-- mouth: smile -->
-  <path d="M 225 600 Q 300 660 375 600" fill="none" stroke="#4a2c1d" stroke-width="8" stroke-linecap="round"/>
+  <ellipse cx="215" cy="365" rx="42" ry="28" fill="#ffffff" stroke="#4a2c1d" stroke-width="5"/>
+  <circle cx="220" cy="367" r="17" fill="#6f9fc9" stroke="#3d6688" stroke-width="3"/>
+  <circle cx="220" cy="367" r="8" fill="#22303d"/>
+  <circle cx="226" cy="360" r="4.5" fill="#ffffff"/>
+  <ellipse cx="385" cy="365" rx="42" ry="28" fill="#ffffff" stroke="#4a2c1d" stroke-width="5"/>
+  <circle cx="380" cy="367" r="17" fill="#6f9fc9" stroke="#3d6688" stroke-width="3"/>
+  <circle cx="380" cy="367" r="8" fill="#22303d"/>
+  <circle cx="386" cy="360" r="4.5" fill="#ffffff"/>
+  <!-- mouth: wide grin -->
+  <path d="M 216 590 Q 300 608 384 590 Q 300 680 216 590 Z" fill="#ffffff" stroke="#4a2c1d"
+        stroke-width="7" stroke-linejoin="round"/>
+  <path d="M 258 599 L 258 620 M 300 602 L 300 632 M 342 599 L 342 620" fill="none" stroke="#4a2c1d"
+        stroke-width="3" stroke-linecap="round"/>
+  <path d="M 200 578 Q 208 590 204 604 M 400 578 Q 392 590 396 604" fill="none" stroke="#4a2c1d"
+        stroke-width="5" stroke-linecap="round"/>
 </svg>

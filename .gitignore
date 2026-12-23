@@ -21,3 +21,6 @@ mono_crash.*.json
 .DS_Store
 Thumbs.db
 *.tmp
+
+# Private reference photos for the character art
+apf-photos/
