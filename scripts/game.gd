@@ -15,7 +15,7 @@ extends Control
 ## the last one appeared or went away.
 ##
 ## While two thumbs hold a pimple the grip loop plays (SoundManager.play_grip), a
-## bubbling that gets louder with the progress and fades when the thumbs ease off.
+## sizzle that gets louder with the progress and fades when the thumbs ease off.
 ## It stops whenever the grip ends (release, pop, crush, pause, level end).
 ##
 ## With `practice` on (the tutorial) there is no clock, no score, no Aua and no

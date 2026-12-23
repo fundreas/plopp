@@ -101,7 +101,7 @@ enum Motion { SQUEEZE, PULL }
 @export var hint_delay: float = 0.3
 
 @export_group("Grip sound")
-## While two thumbs hold a pimple the loop `grip` (bubbling) plays. Its volume (dB)
+## While two thumbs hold a pimple the loop `grip` (a sizzle) plays. Its volume (dB)
 ## goes with the progress from nearly silent to full just before the pop.
 @export var grip_volume_quiet_db: float = -40.0
 @export var grip_volume_full_db: float = -14.0

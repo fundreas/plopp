@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Writes the grip loop (assets/sounds/grip.ogg): soft, steady bubbling.
+"""Writes the grip loop (assets/sounds/grip.ogg): a soft sizzle, like drops on a hot plate.
 
-    uv run --with numpy --with soundfile tools/make_grip_sound.py <bubbles-loop1-amp.wav> [output]
+    uv run --with numpy --with soundfile tools/make_grip_sound.py <folder with the hisses> [output]
 
-The source is "Bubble Sound Effects" (CC0), https://opengameart.org/content/bubble-sound-effects,
-file `bubbles-loop1-amp.wav`: single bubbles with pauses, already a seamless loop. Several copies
-of it, each turned round the loop by another share of its length, are laid over each other: the
-pauses fill up, and the result is still seamless (a turned loop stays a loop).
+The source is "Steam release sounds" (CC0), https://opengameart.org/content/steam-release-sounds
+(`steam_hisses.zip`, five short hisses that die away). Many of them are scattered over the loop
+at random places and levels; one that runs past the end goes on at the start, so the loop is
+seamless. A gentle low-pass takes the sharpness off.
 """
 import sys
 from pathlib import Path
@@ -14,8 +14,13 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
-# Where each copy starts in the loop (share of its length) and how loud it is.
-LAYERS = [(0.0, 1.0), (0.21, 0.8), (0.43, 0.9), (0.62, 0.7), (0.81, 0.85)]
+SEED = 3
+# Length of the loop (s), how many hisses are scattered over it and their levels (lowest, highest).
+LENGTH = 4.0
+HISSES = 90
+LEVELS = (0.35, 1.0)
+# Low-pass: frequencies above this (Hz) fall off, 12 dB per octave.
+CUTOFF = 6500.0
 # Peak level of the file (0 to 1).
 PEAK = 0.7
 
@@ -25,12 +30,23 @@ def main() -> None:
         sys.exit(__doc__)
     root = Path(__file__).resolve().parent.parent
     path = Path(sys.argv[2]) if len(sys.argv) > 2 else root / "assets" / "sounds" / "grip.ogg"
-    source, rate = sf.read(sys.argv[1])
-    if source.ndim > 1:
-        source = source.mean(axis=1)
-    loop = np.zeros(len(source))
-    for share, gain in LAYERS:
-        loop += np.roll(source, int(len(source) * share)) * gain
+    rng = np.random.default_rng(SEED)
+    sources = []
+    rate = 0
+    for file in sorted(Path(sys.argv[1]).glob("*.wav")):
+        data, rate = sf.read(file)
+        sources.append(data if data.ndim == 1 else data.mean(axis=1))
+    size = int(LENGTH * rate)
+    loop = np.zeros(size)
+    for _ in range(HISSES):
+        hiss = sources[rng.integers(len(sources))][:size] * rng.uniform(*LEVELS)
+        places = (rng.integers(size) + np.arange(len(hiss))) % size
+        np.add.at(loop, places, hiss)
+    # The low-pass in the spectrum keeps the loop a loop.
+    spectrum = np.fft.rfft(loop)
+    frequencies = np.fft.rfftfreq(size, 1.0 / rate)
+    spectrum /= 1.0 + (frequencies / CUTOFF) ** 2
+    loop = np.fft.irfft(spectrum, size)
     loop *= PEAK / np.abs(loop).max()
     sf.write(path, loop, rate, format="OGG", subtype="VORBIS")
     print(f"wrote {path}: {len(loop) / rate:.2f} s")

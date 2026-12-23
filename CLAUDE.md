@@ -98,9 +98,9 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
   is missing; `play_music(name)` loops one file quietly across scenes (the main menu starts `music`; a browser lets it sound from the first tap on).
   Grip sound: while two thumbs hold a pimple, `Game.advance` calls `SoundManager.play_grip(volume_db)`
   every frame with `Balancing.grip_volume_db(mean side pressure, progress)` (values in the
-  `Grip sound` group): a bubbling at fixed pitch, nearly silent at first, louder with the
+  `Grip sound` group): a sizzle at fixed pitch, nearly silent at first, louder with the
   progress, fading when the thumbs ease off. It is an effect: nothing while `effects_on` is off,
-  `quiet` or `away`. It loops `assets/sounds/grip.ogg`, a CC0 recording layered into a steady
+  `quiet` or `away`. It loops `assets/sounds/grip.ogg`, CC0 steam hisses scattered into a steady
   seamless loop by `tools/make_grip_sound.py` (needs numpy and soundfile). `stop_grip()` comes
   from `Game._clear_press` (release, pop, crush, pause, level end), `Game._exit_tree`, the
   effects switch and `set_away(true)`. The engine's Web loop is not

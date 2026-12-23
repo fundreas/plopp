@@ -100,7 +100,7 @@ Der `SoundManager` spielt diese Namen ab:
 | `fail` | Level ohne Stern beendet oder Figur geflüchtet |
 | `win` | Level mit mindestens einem Stern geschafft |
 | `music` | Hintergrundmusik: startet mit „Spielen“, läuft leise in Schleife über alle Bildschirme |
-| `grip` | Schleife, solange zwei Daumen einen Pickel halten: ein Blubbern, anfangs fast unhörbar, je weiter der Pickel ist, desto lauter (lässt man locker, wird es leiser); stoppt beim Loslassen, Plopp, Zerquetschen, Pause und Levelende |
+| `grip` | Schleife, solange zwei Daumen einen Pickel halten: ein Zischen (wie Tropfen auf einer heißen Platte), anfangs fast unhörbar, je weiter der Pickel ist, desto lauter (lässt man locker, wird es leiser); stoppt beim Loslassen, Plopp, Zerquetschen, Pause und Levelende |
 
 Datei als `sounds/<name>.ogg`, `.wav` oder `.mp3` ablegen, z. B. `sounds/pop.ogg`. Fehlt eine
 Datei, bleibt es an der Stelle einfach still. Kurze Dateien (unter 1 Sekunde) und OGG halten den
@@ -118,7 +118,7 @@ Sie wurden nur zugeschnitten, in der Lautstärke angeglichen und nach OGG umgewa
 | `win.ogg` | „Win sound effect“, https://opengameart.org/content/win-sound-effect |
 | `fail.ogg` | „Game Over Trumpet SFX“, https://opengameart.org/content/game-over-trumpet-sfx |
 | `music.ogg` | „Cozy Puzzle In-Game 2“, https://opengameart.org/node/185146 |
-| `grip.ogg` | „Bubble Sound Effects“ (`bubbles-loop1-amp.wav`), https://opengameart.org/content/bubble-sound-effects, mit `tools/make_grip_sound.py` zu einem gleichmäßigen Blubbern übereinandergelegt |
+| `grip.ogg` | „Steam release sounds“ (`steam_hisses.zip`), https://opengameart.org/content/steam-release-sounds, mit `tools/make_grip_sound.py` zu einem gleichmäßigen Zischen verstreut |
 
 `relief` fehlt noch (kein passendes freies „Aaah“ gefunden): eine eigene Aufnahme als
 `sounds/relief.ogg` ablegen.
