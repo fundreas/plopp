@@ -3,15 +3,24 @@ extends Node
 ## scream (a sore spot touched, phase 4) and relief (after a clean pop, phase 6).
 ## The file is looked up as assets/sounds/<name>.ogg, .wav or .mp3. If there is
 ## none, play() does nothing, without an error, so recordings can be dropped in later.
+## play_music() loops one file quietly under the sounds, across scene changes.
 
 const SOUND_DIR := "res://assets/sounds/"
 const EXTENSIONS: Array[String] = ["ogg", "wav", "mp3"]
 const PLAYER_COUNT := 6
+const MUSIC_VOLUME_DB := -14.0
+
+## Everything silent (sounds and music keep running, so unmuting picks the music up again).
+var muted: bool = false:
+	set(value):
+		muted = value
+		AudioServer.set_bus_mute(0, value)
 
 ## Looked-up streams by name; null means there is no file for that name.
 var _streams: Dictionary[String, AudioStream] = {}
 var _players: Array[AudioStreamPlayer] = []
 var _next_player: int = 0
+var _music_player: AudioStreamPlayer
 
 
 func _ready() -> void:
@@ -20,6 +29,18 @@ func _ready() -> void:
 		player.name = "Player%d" % i
 		add_child(player)
 		_players.append(player)
+	_music_player = AudioStreamPlayer.new()
+	_music_player.name = "Music"
+	_music_player.volume_db = MUSIC_VOLUME_DB
+	add_child(_music_player)
+
+
+## Stops every sound and the music. Nothing may still be playing when the engine shuts
+## down (the streams would leak), so scripts that quit on their own call this first.
+func stop_all() -> void:
+	for player in _players:
+		player.stop()
+	_music_player.stop()
 
 
 func play(sound_name: String) -> void:
@@ -30,6 +51,23 @@ func play(sound_name: String) -> void:
 	_next_player = (_next_player + 1) % _players.size()
 	player.stream = stream
 	player.play()
+
+
+## Starts the looping background music, or leaves it running if it already plays.
+func play_music(music_name: String) -> void:
+	var stream := get_stream(music_name)
+	if stream == null or (_music_player.playing and _music_player.stream == stream):
+		return
+	if stream is AudioStreamWAV:
+		(stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
+	else:
+		stream.set("loop", true)
+	_music_player.stream = stream
+	_music_player.play()
+
+
+func is_music_playing() -> bool:
+	return _music_player.playing
 
 
 func has_sound(sound_name: String) -> bool:

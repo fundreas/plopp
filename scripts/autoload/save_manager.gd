@@ -22,6 +22,7 @@ var save_path: String = DEFAULT_PATH
 var _levels: Dictionary[String, Dictionary] = {}
 ## Version of the tutorial last seen (0: none).
 var _tutorial_seen: int = 0
+var _muted: bool = false
 var _loaded: bool = false
 
 
@@ -49,6 +50,20 @@ func set_tutorial_seen() -> void:
 		_write()
 
 
+## True if the player switched the sound off.
+func muted() -> bool:
+	_ensure_loaded()
+	return _muted
+
+
+## Remembers the sound switch and writes the file.
+func set_muted(value: bool) -> void:
+	_ensure_loaded()
+	if _muted != value:
+		_muted = value
+		_write()
+
+
 ## Keeps the result if it beats the best score or the best stars, and then writes
 ## the file. Returns true if something was written.
 func record(level_id: String, score: int, stars: int) -> bool:
@@ -65,6 +80,7 @@ func record(level_id: String, score: int, stars: int) -> bool:
 func reload() -> void:
 	_levels.clear()
 	_tutorial_seen = 0
+	_muted = false
 	_loaded = false
 
 
@@ -74,6 +90,8 @@ func _ensure_loaded() -> void:
 	_loaded = true
 	var data := _read_file()
 	_levels = _read_levels(data)
+	var muted_value: Variant = data.get("muted")
+	_muted = muted_value is bool and muted_value
 	var seen: Variant = data.get("tutorial_seen")
 	_tutorial_seen = 0
 	if seen is bool and seen:
@@ -122,7 +140,9 @@ func _write() -> void:
 	if file == null:
 		push_warning("Cannot write %s (%s)" % [save_path, FileAccess.get_open_error()])
 		return
-	var data := {"version": VERSION, "levels": _levels, "tutorial_seen": _tutorial_seen}
+	var data := {
+		"version": VERSION, "levels": _levels, "tutorial_seen": _tutorial_seen, "muted": _muted
+	}
 	file.store_string(JSON.stringify(data, "\t"))
 	file.close()
 

@@ -99,7 +99,24 @@ Der `SoundManager` spielt diese Namen ab:
 | `scream` | ein Finger auf einer wunden Stelle: die Figur schreit „AUAAA!“ (eine längere, laute Aufnahme passt hier) |
 | `fail` | Level ohne Stern beendet oder Figur geflüchtet |
 | `win` | Level mit mindestens einem Stern geschafft |
+| `music` | Hintergrundmusik: startet mit „Spielen“, läuft leise in Schleife über alle Bildschirme |
 
 Datei als `sounds/<name>.ogg`, `.wav` oder `.mp3` ablegen, z. B. `sounds/pop.ogg`. Fehlt eine
 Datei, bleibt es an der Stelle einfach still. Kurze Dateien (unter 1 Sekunde) und OGG halten den
 Web-Build klein.
+
+### Woher die Sounds stammen
+
+Alle Dateien sind von OpenGameArt und stehen unter CC0 (gemeinfrei, keine Namensnennung nötig).
+Sie wurden nur zugeschnitten, in der Lautstärke angeglichen und nach OGG umgewandelt.
+
+| Datei | Quelle |
+|---|---|
+| `pop.ogg` | „Pop sounds“ (`pop1.ogg`), https://opengameart.org/content/pop-sounds |
+| `ouch_small.ogg`, `ouch_big.ogg`, `scream.ogg` | „Male Grunt/Yelling sounds“ (`3grunt3.wav`, `1yell4.wav`, `3yell1.wav`), https://opengameart.org/content/male-gruntyelling-sounds |
+| `win.ogg` | „Win sound effect“, https://opengameart.org/content/win-sound-effect |
+| `fail.ogg` | „Game Over Trumpet SFX“, https://opengameart.org/content/game-over-trumpet-sfx |
+| `music.ogg` | „Cozy Puzzle In-Game 2“, https://opengameart.org/node/185146 |
+
+`relief` fehlt noch (kein passendes freies „Aaah“ gefunden): eine eigene Aufnahme als
+`sounds/relief.ogg` ablegen.

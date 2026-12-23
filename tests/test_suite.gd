@@ -39,6 +39,10 @@ func run() -> int:
 
 	SaveManager.save_path = SaveManager.DEFAULT_PATH
 	SaveManager.reload()
+	# Playing streams would be reported as leaks at exit.
+	# (the audio thread needs a moment of real time to let go of them).
+	SoundManager.stop_all()
+	await get_tree().create_timer(0.3, true, false, true).timeout
 	checks += 1
 	if _file_state(SaveManager.DEFAULT_PATH) != real_save:
 		failed += 1

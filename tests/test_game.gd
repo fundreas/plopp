@@ -860,8 +860,14 @@ func _test_chest_in_game() -> void:
 
 
 func _test_sound_manager_silent() -> void:
-	for sound_name in [
-		"pop", "ouch_small", "ouch_big", "fail", "win", "scream", "relief", "unknown"
-	]:
+	for sound_name in ["relief", "unknown"]:
 		_check(not SoundManager.has_sound(sound_name), "no file for %s" % sound_name)
 		SoundManager.play(sound_name)
+	SoundManager.play_music("unknown")
+	_check(not SoundManager.is_music_playing(), "no music without a file")
+	for sound_name in ["pop", "ouch_small", "ouch_big", "fail", "win", "scream", "music"]:
+		_check(SoundManager.has_sound(sound_name), "there is a file for %s" % sound_name)
+		SoundManager.play(sound_name)
+	SoundManager.play_music("music")
+	_check(SoundManager.is_music_playing(), "the music plays")
+	_check(SoundManager.get_stream("music").get("loop"), "the music loops")

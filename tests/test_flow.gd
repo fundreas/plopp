@@ -316,12 +316,34 @@ func _test_routed_swipe() -> void:
 	game.free()
 
 
+## The sound switch in the menu mutes everything, is kept in the save and is applied
+## when the menu opens. Leaves the sound on.
+func _test_sound_switch() -> void:
+	var button: Button = _scene_node("%SoundButton")
+	_check(button.get_global_rect().size.y >= 96.0, "sound switch is big enough to tap")
+	_check_eq([button.text, SoundManager.muted], ["Ton: an", false], "sound on at first")
+	await _tap_button("%SoundButton")
+	_check_eq([button.text, SoundManager.muted], ["Ton: aus", true], "tap: sound off")
+	_check(AudioServer.is_bus_mute(0), "the master bus is muted")
+	SaveManager.reload()
+	_check(SaveManager.muted(), "off is kept in the save")
+	SoundManager.muted = false
+	get_tree().change_scene_to_file(GameState.MENU_SCENE)
+	await get_tree().process_frame
+	_check(await _wait_for_scene("MainMenu"), "menu shown again")
+	_check(SoundManager.muted, "the menu applies the saved switch")
+	await _tap_button("%SoundButton")
+	_check(not SoundManager.muted and not AudioServer.is_bus_mute(0), "tap again: sound on")
+	_check(not SaveManager.muted(), "on is saved")
+
+
 ## Menu, level select and result buttons are pressed with real touch events, some
 ## with real mouse clicks (both have to work).
 func _test_flow() -> void:
 	reset_save()
 	get_tree().change_scene_to_file(GameState.MENU_SCENE)
 	_check(await _wait_for_scene("MainMenu"), "menu shown")
+	await _test_sound_switch()
 	await _tap_button("%PlayButton")
 	_check(await _wait_for_scene("Tutorial"), "first Spielen opens the tutorial")
 	await _tap_button("%SkipButton")

@@ -75,6 +75,8 @@ func go_to_level_select() -> void:
 
 ## "Spielen": the tutorial the first time, afterwards the level select.
 func start_playing() -> void:
+	# "Spielen" is the first interaction: from here on the browser allows audio.
+	SoundManager.play_music("music")
 	if SaveManager.tutorial_seen():
 		go_to_level_select()
 	else:
