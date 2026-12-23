@@ -1,11 +1,12 @@
 class_name IconButton
 extends Button
 ## A button with a drawn icon instead of text: a speaker (music), a screaming face
-## (effects: pops, ouches, screams), two bars (pause), a house (to the menu) or an
-## arrow to the right (on to the next step). `crossed` strikes the icon
+## (effects: pops, ouches, screams), two bars (pause), a house (to the menu), an
+## arrow to the right (on to the next step), a circular arrow (once more) or a
+## triangle (play). `crossed` strikes the icon
 ## through, for a switch that is off. Drawn by code like the rest of the UI.
 
-enum Kind { MUSIC, EFFECTS, PAUSE, HOME, NEXT }
+enum Kind { MUSIC, EFFECTS, PAUSE, HOME, NEXT, REPLAY, PLAY }
 
 ## The icon's share of the button's shorter side.
 const ICON_SHARE := 0.53
@@ -39,6 +40,10 @@ func _draw() -> void:
 			_draw_house()
 		Kind.NEXT:
 			_draw_arrow()
+		Kind.REPLAY:
+			_draw_replay()
+		Kind.PLAY:
+			_draw_play()
 	if crossed:
 		var from := _at(2, 4)
 		var to := _at(62, 60)
@@ -69,6 +74,34 @@ func _draw_arrow() -> void:
 	_draw_shape(
 		[_at(3, 23), _at(33, 23), _at(33, 7), _at(61, 32), _at(33, 57), _at(33, 41), _at(3, 41)]
 	)
+
+
+## Most of a ring, open on top, its arrow head pointing counterclockwise into the gap.
+func _draw_replay() -> void:
+	var center := _at(32, 34)
+	var radius := 21.0 * _unit
+	var from := -PI / 2.0 + 0.55
+	var to := -PI / 2.0 + TAU - 0.75
+	draw_arc(center, radius, from, to, 40, Style.OUTLINE, 15.0 * _unit, true)
+	draw_arc(center, radius, from + 0.05, to, 40, Style.CREAM, 7.5 * _unit, true)
+	# The head sits on the arc's start (right of the gap) and points back against the arc.
+	var tip := center + Vector2(cos(from), sin(from)) * radius
+	var along := Vector2(-sin(from), cos(from)) * -1.0
+	var across := Vector2(cos(from), sin(from))
+	_draw_shape(
+		[
+			tip - along * 13.0 * _unit - across * 12.0 * _unit,
+			tip + along * 9.0 * _unit,
+			tip - along * 13.0 * _unit + across * 12.0 * _unit,
+		]
+	)
+
+
+## A triangle pointing right, its outline a larger triangle behind it (a polyline
+## would spike at the sharp corners).
+func _draw_play() -> void:
+	draw_colored_polygon([_at(10, -1), _at(64, 32), _at(10, 65)], Style.OUTLINE)
+	draw_colored_polygon([_at(16, 10), _at(52, 32), _at(16, 54)], Style.CREAM)
 
 
 ## A cream shape with the dark outline around it.

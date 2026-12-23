@@ -24,3 +24,6 @@ Thumbs.db
 
 # Private reference photos for the character art
 apf-photos/
+
+# Private voice memos of the intro (converted by tools/make_intro_sounds.sh)
+apf-memos/
