@@ -24,6 +24,7 @@ func run_tests() -> void:
 	await _test_swipe_unchanged()
 	await _test_mouse()
 	await _test_level_end_during_grip()
+	await _test_pause_during_grip()
 
 
 ## A quiet game with only `kind` on it, in `stage`, at a whole-pixel position.
@@ -544,6 +545,31 @@ func _test_mouse() -> void:
 	game.handle_mouse_button(false, pos)
 	_check_eq(game.score, 75, "mouse swipe: 75")
 	game.free()
+
+
+## Pausing lets go of a held pimple (while paused the game does not see the thumbs
+## lift) and keeps its progress; a round that ended cannot be paused.
+func _test_pause_during_grip() -> void:
+	var made := await _game_with(Pimple.Kind.SQUEEZE)
+	var game: Game = made[0]
+	var pimple: Pimple = made[1]
+	var menu: PauseMenu = game.get_node("%PauseMenu")
+	_grip(game, pimple)
+	_thumbs_to(game, pimple, 30, 0)
+	_check(game.is_holding(), "held before the pause")
+	game.pause()
+	_check(menu.visible and get_tree().paused, "pause() opens the dialog and pauses")
+	_check(not game.is_holding(), "the pause lets go")
+	_check_eq(pimple.state, Pimple.State.RIPE, "the pimple is still there")
+	menu.close()
+	_check(not menu.visible and not get_tree().paused, "close() goes on")
+	_grip(game, pimple)
+	_check(game.is_holding(), "the thumbs can grip again after the pause")
+	game.end_level(Game.EndReason.TIME_UP)
+	game.pause()
+	_check(not menu.visible and not get_tree().paused, "an ended round does not pause")
+	game.free()
+	reset_save()
 
 
 func _test_level_end_during_grip() -> void:

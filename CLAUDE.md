@@ -82,7 +82,7 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
   balancing, last result, unlocking, scene changes ("Spielen" = `start_playing()`: the tutorial
   until it was seen, then the level select). `SaveManager` (autoload): best score/stars per
   level id and the tutorial version last seen in `user://save.json` (`{"version": 1, "levels":
-  {...}, "tutorial_seen": 2, "music": true, "effects": true}`; the menu's two `SoundButton`s (speaker =
+  {...}, "tutorial_seen": 2, "music": true, "effects": true}`; the two `IconButton`s of `SoundSwitches` (in the menu and the pause dialog; speaker =
   music, screaming face = effects, struck through while off) call `SaveManager.set_switch_on`
   (in the browser the localStorage entries `music` and `effects` = `true`/`false`, elsewhere
   the save's keys of those names) and set `SoundManager.music_on` (pauses the music) and
@@ -135,6 +135,15 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
   the steps via "Teilen"; other browsers get no offer). "Überspringen"/"Weiter" closes it. A
   JavaScript boolean arrives in Godot as a number: ask for text (`_js_true`). Tests call
   `open(offer)`; nodes inside it are `%InstallPrompt/%InstallButton` from the menu.
+- Pause: `%PauseButton` (an `IconButton`, kind `PAUSE`, under the HUD's right end, hidden in
+  practice) and the back navigation open `PauseMenu` (`scenes/pause_menu.tscn`, last child of
+  `game.tscn`) through `Game.pause()` (drops the held grip first; nothing in practice or after
+  the end). The dialog pauses the scene tree ("Weiter", `SoundSwitches`, "Menü"); `PauseMenu`
+  and `SoundManager` run with `PROCESS_MODE_ALWAYS`. Back while a round runs
+  (`PauseMenu.watch_back()`): in the browser a pushed history entry plus a `popstate` listener
+  (pushed again on every back; removed with `history.back()` when the round's scene leaves),
+  natively `quit_on_go_back = false` and `NOTIFICATION_WM_GO_BACK_REQUEST`, Escape
+  (`ui_cancel`, which also closes the dialog). All of them emit `requested`.
 - `Style` (`scripts/style.gd`): shared colours, rounded panel style boxes, outlined text and the
   thumb symbol; HUD, hints, pimples and tutorial use it. No image files for any of it.
 - Pacing: a round starts with `LevelData.pimples_at_start` (1); a new pimple comes when fewer

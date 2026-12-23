@@ -218,6 +218,10 @@ func _test_nothing_to_lose() -> void:
 	var hud: Control = game.get_node("%Hud")
 	_check(not hud.visible, "no HUD (time, points, Aua meter)")
 	_check(game.find_child("ThumbBar", true, false) == null, "no bar")
+	var pause_button: Button = game.get_node("%PauseButton")
+	_check(not pause_button.visible, "no pause button while practising")
+	game.pause()
+	_check(not game.get_tree().paused, "practice does not pause")
 	var time := game.time_left
 	_run(tutorial, 5.0)
 	_check_eq(game.time_left, time, "no clock")

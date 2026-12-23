@@ -55,7 +55,7 @@ func _test_steps() -> void:
 	_check_eq(_scene_node("%InstallPrompt/%InstallSkipButton").text, "Überspringen", "skip button")
 	# The offer covers the menu: the buttons under it do not react.
 	var music_on := SaveManager.switch_on(SaveManager.MUSIC)
-	await _tap_button("%MusicButton")
+	await _tap_button("%SoundSwitches/Music")
 	_check_eq(SaveManager.switch_on(SaveManager.MUSIC), music_on, "menu covered by the offer")
 
 	await _tap_button("%InstallPrompt/%InstallButton")
@@ -71,9 +71,9 @@ func _test_steps() -> void:
 	_check(not prompt.visible, "Weiter closes the offer")
 	_check_eq(closed.size(), 1, "closed once")
 
-	await _tap_button("%MusicButton")
+	await _tap_button("%SoundSwitches/Music")
 	_check_eq(SaveManager.switch_on(SaveManager.MUSIC), not music_on, "menu reacts afterwards")
-	await _tap_button("%MusicButton")
+	await _tap_button("%SoundSwitches/Music")
 	await _tap_button("%PlayButton")
 	_check(await _wait_for_scene("Tutorial"), "Spielen after the offer")
 

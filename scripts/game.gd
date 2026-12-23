@@ -129,6 +129,8 @@ var _lone_time: float = 0.0
 @onready var _character: Character = %Character
 @onready var _hud: Hud = %Hud
 @onready var _effects: Node2D = %Effects
+@onready var _pause_button: Button = %PauseButton
+@onready var _pause_menu: PauseMenu = %PauseMenu
 
 
 func _ready() -> void:
@@ -142,6 +144,11 @@ func _ready() -> void:
 		_queue = level.spawn_order(_rng)
 	_character.setup(level, balancing, _rng)
 	_hud.visible = not practice
+	_pause_button.visible = not practice
+	_pause_button.pressed.connect(pause)
+	_pause_menu.requested.connect(pause)
+	if not practice:
+		_pause_menu.watch_back()
 	_update_hud()
 
 
@@ -176,6 +183,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	var motion := event as InputEventMouseMotion
 	if motion:
 		handle_mouse_motion(motion.position)
+
+
+## Opens the pause dialog (the pause button, back navigation, Escape). Whatever the
+## fingers were doing is over: while paused the game does not see them lift.
+func pause() -> void:
+	if practice or ended or _pause_menu.visible:
+		return
+	_drop_input()
+	_pause_menu.open()
 
 
 ## Makes the round repeatable (spawn order, positions, ripening). Call before the first advance().
@@ -569,10 +585,8 @@ func end_level(reason: EndReason) -> void:
 		return
 	ended = true
 	end_reason = reason
-	if _pressed:
-		var pimple := _pressed
-		_clear_press()
-		pimple.cancel_press()
+	_drop_input()
+	_pause_button.disabled = true
 	# A round he fled from earns no stars, whatever the score.
 	var stars := 0 if reason == EndReason.FLED else level.stars_for(score)
 	GameState.finish_level(level, score, stars, reason)
@@ -667,6 +681,17 @@ func _pick_zone(zones: Array[Rect2]) -> Rect2:
 		if pick <= 0.0:
 			return zone
 	return zones.back()
+
+
+## Lets go of everything and forgets the fingers (the round ended or is paused).
+func _drop_input() -> void:
+	if _pressed:
+		var pimple := _pressed
+		_clear_press()
+		pimple.cancel_press()
+	_fingers.clear()
+	_lone_finger = -1
+	_lone_pimple = null
 
 
 ## Ends the grip on `pimple` (or on whatever is held). Fingers stay down, but a

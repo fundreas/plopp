@@ -1,33 +1,40 @@
-class_name SoundButton
+class_name IconButton
 extends Button
-## A sound switch of the menu, struck through while it is off: a speaker for the
-## music, a screaming face for the effects (pops, ouches, screams). Drawn by code
-## like the rest of the UI; the owner sets `muted`.
+## A button with a drawn icon instead of text: a speaker (music), a screaming face
+## (effects: pops, ouches, screams) or two bars (pause). `crossed` strikes the icon
+## through, for a switch that is off. Drawn by code like the rest of the UI.
 
-enum Kind { MUSIC, EFFECTS }
+enum Kind { MUSIC, EFFECTS, PAUSE }
 
-const ICON_SIZE := 64.0
+## The icon's share of the button's shorter side.
+const ICON_SHARE := 0.53
 ## The button's face sits above its thick bottom border.
 const FACE_SHIFT := Vector2(0.0, -4.0)
 
 @export var kind: Kind = Kind.MUSIC
 
-var muted: bool = false:
+var crossed: bool = false:
 	set(value):
-		muted = value
+		crossed = value
 		queue_redraw()
 
-var _unit := ICON_SIZE / 64.0
+## One unit of the 64 x 64 icon grid in pixels, and the grid's top left corner.
+var _unit := 1.0
 var _origin := Vector2.ZERO
 
 
 func _draw() -> void:
-	_origin = size / 2.0 + FACE_SHIFT - Vector2(ICON_SIZE, ICON_SIZE) / 2.0
-	if kind == Kind.MUSIC:
-		_draw_speaker()
-	else:
-		_draw_shout()
-	if muted:
+	var icon_size := minf(size.x, size.y) * ICON_SHARE
+	_unit = icon_size / 64.0
+	_origin = size / 2.0 + FACE_SHIFT - Vector2(icon_size, icon_size) / 2.0
+	match kind:
+		Kind.MUSIC:
+			_draw_speaker()
+		Kind.EFFECTS:
+			_draw_shout()
+		Kind.PAUSE:
+			_draw_bars()
+	if crossed:
 		var from := _at(2, 4)
 		var to := _at(62, 60)
 		draw_line(from, to, Style.OUTLINE, 13.0 * _unit, true)
@@ -37,6 +44,13 @@ func _draw() -> void:
 ## A point of the 64 x 64 icon grid on the button.
 func _at(x: float, y: float) -> Vector2:
 	return _origin + Vector2(x, y) * _unit
+
+
+func _draw_bars() -> void:
+	for x: float in [12.0, 38.0]:
+		var bar := Rect2(_at(x, 8), Vector2(14, 48) * _unit)
+		draw_rect(bar.grow(3.0 * _unit), Style.OUTLINE)
+		draw_rect(bar, Style.CREAM)
 
 
 func _draw_speaker() -> void:

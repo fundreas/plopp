@@ -319,13 +319,13 @@ func _test_routed_swipe() -> void:
 ## The two sound switches in the menu (music, effects) work on their own, are kept
 ## in the save and are applied when the menu opens. Leaves both on.
 func _test_sound_switch() -> void:
-	var music: SoundButton = _scene_node("%MusicButton")
-	var effects: SoundButton = _scene_node("%EffectsButton")
-	for button: SoundButton in [music, effects]:
+	var music: IconButton = _scene_node("%SoundSwitches/Music")
+	var effects: IconButton = _scene_node("%SoundSwitches/Effects")
+	for button: IconButton in [music, effects]:
 		var button_size := button.get_global_rect().size
 		_check(minf(button_size.x, button_size.y) >= 96.0, "sound switch is big enough to tap")
 	_check(not music.get_global_rect().intersects(effects.get_global_rect()), "switches apart")
-	_check_eq([music.muted, effects.muted], [false, false], "both on at first")
+	_check_eq([music.crossed, effects.crossed], [false, false], "both on at first")
 	_check(SoundManager.is_music_playing(), "the music plays from the menu on")
 	# Earlier tests left effects playing: switching off and on clears them.
 	SoundManager.effects_on = false
@@ -333,12 +333,12 @@ func _test_sound_switch() -> void:
 	SoundManager.play("scream")
 	_check_eq(SoundManager.active_sounds(), 1, "an effect plays")
 
-	await _tap_button("%MusicButton")
-	_check_eq([music.muted, effects.muted], [true, false], "tap: music struck through")
+	await _tap_button("%SoundSwitches/Music")
+	_check_eq([music.crossed, effects.crossed], [true, false], "tap: music struck through")
 	_check(not SoundManager.is_music_playing(), "the music is silent")
 	_check_eq(SoundManager.active_sounds(), 1, "the effect goes on")
-	await _tap_button("%EffectsButton")
-	_check_eq([music.muted, effects.muted], [true, true], "tap: effects struck through")
+	await _tap_button("%SoundSwitches/Effects")
+	_check_eq([music.crossed, effects.crossed], [true, true], "tap: effects struck through")
 	_check_eq(SoundManager.active_sounds(), 0, "the effect stopped")
 	SoundManager.play("pop")
 	_check_eq(SoundManager.active_sounds(), 0, "no effect plays while off")
@@ -354,19 +354,59 @@ func _test_sound_switch() -> void:
 	get_tree().change_scene_to_file(GameState.MENU_SCENE)
 	await get_tree().process_frame
 	_check(await _wait_for_scene("MainMenu"), "menu shown again")
-	music = _scene_node("%MusicButton")
-	effects = _scene_node("%EffectsButton")
-	_check(not SoundManager.music_on and music.muted, "the menu applies the saved music switch")
-	_check(not SoundManager.effects_on and effects.muted, "and the saved effects switch")
+	music = _scene_node("%SoundSwitches/Music")
+	effects = _scene_node("%SoundSwitches/Effects")
+	_check(not SoundManager.music_on and music.crossed, "the menu applies the saved music switch")
+	_check(not SoundManager.effects_on and effects.crossed, "and the saved effects switch")
 
-	await _tap_button("%MusicButton")
+	await _tap_button("%SoundSwitches/Music")
 	_check(SoundManager.is_music_playing(), "tap again: the music goes on")
 	_check(not SoundManager.effects_on, "the effects stay off")
-	await _tap_button("%EffectsButton")
+	await _tap_button("%SoundSwitches/Effects")
 	SoundManager.play("pop")
 	_check_eq(SoundManager.active_sounds(), 1, "tap again: effects play")
 	_check(SaveManager.switch_on(SaveManager.MUSIC), "music on is saved")
 	_check(SaveManager.switch_on(SaveManager.EFFECTS), "effects on is saved")
+
+
+## The pause button and "back" open the pause dialog of the running round: the round
+## stands still, the sound switches work, "Weiter" goes on. Ends on "Menü".
+func _test_pause() -> void:
+	var game := get_tree().current_scene as Game
+	var menu: PauseMenu = _scene_node("%PauseMenu")
+	var button: Button = _scene_node("%PauseButton")
+	var button_size := button.get_global_rect().size
+	_check(minf(button_size.x, button_size.y) >= 96.0, "pause button is big enough to tap")
+	_check(button.get_global_rect().position.y >= Game.TOP_AREA, "pause button below the HUD")
+	_check(button.visible and not menu.visible, "round runs: button shown, no dialog")
+	for i in 3:
+		await get_tree().process_frame
+	_check(game.time_left < game.level.time_limit, "the clock runs")
+
+	await _tap_button("%PauseButton")
+	_check(menu.visible and get_tree().paused, "tap: dialog open, round paused")
+	var time_left := game.time_left
+	for i in 5:
+		await get_tree().process_frame
+	_check_eq(game.time_left, time_left, "the clock stands still")
+	_check(SoundManager.is_music_playing(), "the music goes on")
+	await _tap_button("%PauseMenu/%SoundSwitches/Music")
+	_check(not SoundManager.is_music_playing(), "the dialog's music switch works")
+	await _tap_button("%PauseMenu/%SoundSwitches/Music")
+	_check(SoundManager.is_music_playing(), "and back on")
+	await _tap_button("%PauseMenu/%ResumeButton")
+	_check(not menu.visible and not get_tree().paused, "Weiter: dialog closed, round goes on")
+	for i in 3:
+		await get_tree().process_frame
+	_check(game.time_left < time_left, "the clock runs again")
+
+	# What the browser's or phone's back navigation and Escape do.
+	menu.requested.emit()
+	_check(menu.visible and get_tree().paused, "back: the pause dialog instead of leaving")
+	menu.requested.emit()
+	_check(menu.visible and get_tree().paused, "back again: still the dialog")
+	_check_eq(get_tree().current_scene, game, "still in the round")
+	await _tap_button("%PauseMenu/%MenuButton")
 
 
 ## Menu, level select and result buttons are pressed with real touch events, some
@@ -390,6 +430,13 @@ func _test_flow() -> void:
 	await _tap_button("%LevelButtons/Level_face")
 	_check(await _wait_for_scene("Game"), "Gesicht starts the game")
 	_check_eq(GameState.current_level.id, "face", "current level is Gesicht")
+	await _test_pause()
+	_check(await _wait_for_scene("MainMenu"), "Menü in the pause dialog leaves the round")
+	_check(not get_tree().paused, "nothing is paused in the menu")
+	await _tap_button("%PlayButton")
+	_check(await _wait_for_scene("LevelSelect"), "Spielen opens the level select now")
+	await _tap_button("%LevelButtons/Level_face")
+	_check(await _wait_for_scene("Game"), "Gesicht starts a new game")
 	await _end_current_game(Game.EndReason.DONE, 0)
 	_check(await _wait_for_scene("Result"), "game ends on the result screen")
 	_check_eq(_scene_node("%Title").text, "Das war nix!", "result title with 0 stars")

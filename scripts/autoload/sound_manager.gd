@@ -32,6 +32,8 @@ var _music_player: AudioStreamPlayer
 
 
 func _ready() -> void:
+	# Sounds and music go on while a round is paused (the pause dialog has the switches).
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	for i in PLAYER_COUNT:
 		var player := AudioStreamPlayer.new()
 		player.name = "Player%d" % i
