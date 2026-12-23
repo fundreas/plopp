@@ -4,17 +4,25 @@ extends Node
 ## The file is looked up as assets/sounds/<name>.ogg, .wav or .mp3. If there is
 ## none, play() does nothing, without an error, so recordings can be dropped in later.
 ## play_music() loops one file quietly under the sounds, across scene changes.
+## Music and effects each have a switch (music_on, effects_on).
 
 const SOUND_DIR := "res://assets/sounds/"
 const EXTENSIONS: Array[String] = ["ogg", "wav", "mp3"]
 const PLAYER_COUNT := 6
 const MUSIC_VOLUME_DB := -14.0
 
-## Everything silent (sounds and music keep running, so unmuting picks the music up again).
-var muted: bool = false:
+## The two switches of the menu. Music off pauses it, so it goes on where it was.
+var music_on: bool = true:
 	set(value):
-		muted = value
-		AudioServer.set_bus_mute(0, value)
+		music_on = value
+		_pause_music()
+## Effects off: play() does nothing, and what is playing stops.
+var effects_on: bool = true:
+	set(value):
+		effects_on = value
+		if not value:
+			for player in _players:
+				player.stop()
 
 ## Looked-up streams by name; null means there is no file for that name.
 var _streams: Dictionary[String, AudioStream] = {}
@@ -45,7 +53,7 @@ func stop_all() -> void:
 
 func play(sound_name: String) -> void:
 	var stream := get_stream(sound_name)
-	if stream == null:
+	if stream == null or not effects_on:
 		return
 	var player := _players[_next_player]
 	_next_player = (_next_player + 1) % _players.size()
@@ -64,10 +72,24 @@ func play_music(music_name: String) -> void:
 		stream.set("loop", true)
 	_music_player.stream = stream
 	_music_player.play()
+	_pause_music()
 
 
+## True while the music is audible (started and not switched off).
 func is_music_playing() -> bool:
-	return _music_player.playing
+	return _music_player.playing and not _music_player.stream_paused
+
+
+## How many effect sounds are playing right now.
+func active_sounds() -> int:
+	return _players.filter(func(player: AudioStreamPlayer) -> bool: return player.playing).size()
+
+
+## Pauses or resumes the music to fit the switch. Only on a change: a browser starts
+## the music a second time when it is told to resume while it is playing.
+func _pause_music() -> void:
+	if _music_player != null and _music_player.stream_paused == music_on:
+		_music_player.stream_paused = not music_on
 
 
 func has_sound(sound_name: String) -> bool:

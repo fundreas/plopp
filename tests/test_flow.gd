@@ -316,32 +316,57 @@ func _test_routed_swipe() -> void:
 	game.free()
 
 
-## The sound switch in the menu mutes everything, is kept in the save and is applied
-## when the menu opens. Leaves the sound on.
+## The two sound switches in the menu (music, effects) work on their own, are kept
+## in the save and are applied when the menu opens. Leaves both on.
 func _test_sound_switch() -> void:
-	var button: SoundButton = _scene_node("%SoundButton")
-	var button_size := button.get_global_rect().size
-	_check(minf(button_size.x, button_size.y) >= 96.0, "sound switch is big enough to tap")
-	_check_eq([button.muted, SoundManager.muted], [false, false], "sound on at first")
+	var music: SoundButton = _scene_node("%MusicButton")
+	var effects: SoundButton = _scene_node("%EffectsButton")
+	for button: SoundButton in [music, effects]:
+		var button_size := button.get_global_rect().size
+		_check(minf(button_size.x, button_size.y) >= 96.0, "sound switch is big enough to tap")
+	_check(not music.get_global_rect().intersects(effects.get_global_rect()), "switches apart")
+	_check_eq([music.muted, effects.muted], [false, false], "both on at first")
 	_check(SoundManager.is_music_playing(), "the music plays from the menu on")
-	await _tap_button("%SoundButton")
-	_check_eq(
-		[button.muted, SoundManager.muted], [true, true], "tap: sound off, icon struck through"
-	)
-	_check(AudioServer.is_bus_mute(0), "the master bus is muted")
+	# Earlier tests left effects playing: switching off and on clears them.
+	SoundManager.effects_on = false
+	SoundManager.effects_on = true
+	SoundManager.play("scream")
+	_check_eq(SoundManager.active_sounds(), 1, "an effect plays")
+
+	await _tap_button("%MusicButton")
+	_check_eq([music.muted, effects.muted], [true, false], "tap: music struck through")
+	_check(not SoundManager.is_music_playing(), "the music is silent")
+	_check_eq(SoundManager.active_sounds(), 1, "the effect goes on")
+	await _tap_button("%EffectsButton")
+	_check_eq([music.muted, effects.muted], [true, true], "tap: effects struck through")
+	_check_eq(SoundManager.active_sounds(), 0, "the effect stopped")
+	SoundManager.play("pop")
+	_check_eq(SoundManager.active_sounds(), 0, "no effect plays while off")
+
 	SaveManager.reload()
-	_check(not SaveManager.sound_on(), "off is kept in the save")
+	_check(not SaveManager.switch_on(SaveManager.MUSIC), "music off is kept in the save")
+	_check(not SaveManager.switch_on(SaveManager.EFFECTS), "effects off is kept in the save")
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(TEST_SAVE_PATH))
-	_check(data is Dictionary and data.get("sound") == false, "file has sound false")
-	SoundManager.muted = false
+	_check(data is Dictionary and data.get("music") == false, "file has music false")
+	_check(data is Dictionary and data.get("effects") == false, "file has effects false")
+	SoundManager.music_on = true
+	SoundManager.effects_on = true
 	get_tree().change_scene_to_file(GameState.MENU_SCENE)
 	await get_tree().process_frame
 	_check(await _wait_for_scene("MainMenu"), "menu shown again")
-	button = _scene_node("%SoundButton")
-	_check(SoundManager.muted and button.muted, "the menu applies the saved switch")
-	await _tap_button("%SoundButton")
-	_check(not SoundManager.muted and not AudioServer.is_bus_mute(0), "tap again: sound on")
-	_check(SaveManager.sound_on(), "on is saved")
+	music = _scene_node("%MusicButton")
+	effects = _scene_node("%EffectsButton")
+	_check(not SoundManager.music_on and music.muted, "the menu applies the saved music switch")
+	_check(not SoundManager.effects_on and effects.muted, "and the saved effects switch")
+
+	await _tap_button("%MusicButton")
+	_check(SoundManager.is_music_playing(), "tap again: the music goes on")
+	_check(not SoundManager.effects_on, "the effects stay off")
+	await _tap_button("%EffectsButton")
+	SoundManager.play("pop")
+	_check_eq(SoundManager.active_sounds(), 1, "tap again: effects play")
+	_check(SaveManager.switch_on(SaveManager.MUSIC), "music on is saved")
+	_check(SaveManager.switch_on(SaveManager.EFFECTS), "effects on is saved")
 
 
 ## Menu, level select and result buttons are pressed with real touch events, some

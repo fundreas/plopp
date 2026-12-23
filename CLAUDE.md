@@ -76,10 +76,11 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
   balancing, last result, unlocking, scene changes ("Spielen" = `start_playing()`: the tutorial
   until it was seen, then the level select). `SaveManager` (autoload): best score/stars per
   level id and the tutorial version last seen in `user://save.json` (`{"version": 1, "levels":
-  {...}, "tutorial_seen": 2, "sound": true}`; the menu's speaker button (`SoundButton`, struck through
-  while off) calls `SaveManager.set_sound_on` (in the browser the localStorage entry `sound`
-  = `true`/`false`, elsewhere the save's `sound` key) and sets `SoundManager.muted`, which mutes
-  the master bus; `SaveManager.TUTORIAL_VERSION` is 2 since phase 6; no key means 0,
+  {...}, "tutorial_seen": 2, "music": true, "effects": true}`; the menu's two `SoundButton`s (speaker =
+  music, screaming face = effects, struck through while off) call `SaveManager.set_switch_on`
+  (in the browser the localStorage entries `music` and `effects` = `true`/`false`, elsewhere
+  the save's keys of those names) and set `SoundManager.music_on` (pauses the music) and
+  `effects_on` (`play()` does nothing); `SaveManager.TUTORIAL_VERSION` is 2 since phase 6; no key means 0,
   phase 5's `true` means 1, so older saves get the new tutorial once); broken files mean a fresh
   start. `SoundManager` (autoload): `play(name)`, silent when `assets/sounds/<name>.(ogg|wav|mp3)`
   is missing; `play_music(name)` loops one file quietly across scenes (the main menu starts `music`; a browser lets it sound from the first tap on).

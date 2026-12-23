@@ -14,11 +14,14 @@ const VERSION := 1
 ## sees the new one once.
 const TUTORIAL_VERSION := 2
 const DEFAULT_PATH := "user://save.json"
-## The browser's localStorage can be switched off (private mode): then the sound stays on.
-const WEB_SOUND_GET := (
-	"(() => { try { return localStorage.getItem('sound'); }" + " catch (e) { return null; } })()"
+## The two sound switches (keys in the save file and in the browser's localStorage).
+const MUSIC := "music"
+const EFFECTS := "effects"
+## The browser's localStorage can be switched off (private mode): then both stay on.
+const WEB_GET := (
+	"(() => { try { return localStorage.getItem('%s'); }" + " catch (e) { return null; } })()"
 )
-const WEB_SOUND_SET := "(() => { try { localStorage.setItem('sound', '%s'); } catch (e) {} })()"
+const WEB_SET := "(() => { try { localStorage.setItem('%s', '%s'); } catch (e) {} })()"
 
 ## Tests point this to their own file before the first access (see reload()).
 var save_path: String = DEFAULT_PATH
@@ -27,7 +30,7 @@ var save_path: String = DEFAULT_PATH
 var _levels: Dictionary[String, Dictionary] = {}
 ## Version of the tutorial last seen (0: none).
 var _tutorial_seen: int = 0
-var _sound: bool = true
+var _switches: Dictionary[String, bool] = {}
 var _loaded: bool = false
 
 
@@ -55,23 +58,24 @@ func set_tutorial_seen() -> void:
 		_write()
 
 
-## The sound switch: on unless the player switched it off. In the browser it is the
-## localStorage entry "sound" ("true"/"false"), elsewhere the key "sound" of the save.
-func sound_on() -> bool:
+## A sound switch (MUSIC or EFFECTS): on unless the player switched it off. In the
+## browser it is the localStorage entry of that name ("true"/"false"), elsewhere the
+## key of that name in the save.
+func switch_on(key: String) -> bool:
 	if OS.has_feature("web"):
-		return JavaScriptBridge.eval(WEB_SOUND_GET, true) != "false"
+		return JavaScriptBridge.eval(WEB_GET % key, true) != "false"
 	_ensure_loaded()
-	return _sound
+	return _switches.get(key, true)
 
 
-## Remembers the sound switch.
-func set_sound_on(value: bool) -> void:
+## Remembers a sound switch.
+func set_switch_on(key: String, value: bool) -> void:
 	if OS.has_feature("web"):
-		JavaScriptBridge.eval(WEB_SOUND_SET % ("true" if value else "false"), true)
+		JavaScriptBridge.eval(WEB_SET % [key, "true" if value else "false"], true)
 		return
 	_ensure_loaded()
-	if _sound != value:
-		_sound = value
+	if _switches.get(key, true) != value:
+		_switches[key] = value
 		_write()
 
 
@@ -91,7 +95,7 @@ func record(level_id: String, score: int, stars: int) -> bool:
 func reload() -> void:
 	_levels.clear()
 	_tutorial_seen = 0
-	_sound = true
+	_switches.clear()
 	_loaded = false
 
 
@@ -101,8 +105,9 @@ func _ensure_loaded() -> void:
 	_loaded = true
 	var data := _read_file()
 	_levels = _read_levels(data)
-	var sound_value: Variant = data.get("sound")
-	_sound = not (sound_value is bool and not sound_value)
+	for key: String in [MUSIC, EFFECTS]:
+		var value: Variant = data.get(key)
+		_switches[key] = not (value is bool and not value)
 	var seen: Variant = data.get("tutorial_seen")
 	_tutorial_seen = 0
 	if seen is bool and seen:
@@ -152,7 +157,11 @@ func _write() -> void:
 		push_warning("Cannot write %s (%s)" % [save_path, FileAccess.get_open_error()])
 		return
 	var data := {
-		"version": VERSION, "levels": _levels, "tutorial_seen": _tutorial_seen, "sound": _sound
+		"version": VERSION,
+		"levels": _levels,
+		"tutorial_seen": _tutorial_seen,
+		MUSIC: switch_on(MUSIC),
+		EFFECTS: switch_on(EFFECTS),
 	}
 	file.store_string(JSON.stringify(data, "\t"))
 	file.close()
