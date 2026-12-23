@@ -25,7 +25,6 @@ const TITLE_Y := 0.38
 ## content spreads over the whole screen.
 const DUCK_TIME := 0.1
 const POP_TIME := 0.75
-const DROPS := 14
 ## Frames drawn before the page is told that the splash is there.
 const READY_FRAMES := 2
 
@@ -184,14 +183,4 @@ func _draw_pop(center: Vector2, radius: float) -> void:
 		draw_set_transform(Vector2.ZERO)
 		return
 	var share := (_pop_age - DUCK_TIME) / (POP_TIME - DUCK_TIME)
-	var reach := size.length()
-	var spread := radius + (reach - radius) * ease(share, 2.2)
-	draw_circle(center, spread + 14.0, Style.OUTLINE)
-	draw_circle(center, spread, MenuBackground.HEAD)
-	draw_circle(center, spread * 0.82, MenuBackground.HEAD.lightened(0.25))
-	for index in DROPS:
-		var way := Vector2.from_angle(TAU * index / DROPS + 0.2)
-		var far := radius * (1.5 + (3.5 + index % 3) * ease(share, 0.5))
-		var drop := radius * 0.2 * (1.0 - 0.6 * share)
-		draw_circle(center + way * (spread + far) * 0.6, drop + 4.0, Style.OUTLINE)
-		draw_circle(center + way * (spread + far) * 0.6, drop, MenuBackground.HEAD)
+	PloppTitle.draw_burst(self, center, radius, share, size.length())

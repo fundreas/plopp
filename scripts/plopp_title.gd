@@ -20,6 +20,8 @@ const HOP := 0.07
 ## How much the pimple breathes (share of its radius) and trembles (px).
 const BREATH := 0.07
 const TREMBLE := 2.0
+## Drops flying off when it bursts.
+const DROPS := 14
 
 ## The biggest font size; the title shrinks to fit the node's width.
 @export var font_size: int = 190
@@ -144,3 +146,20 @@ static func draw_pimple(
 	canvas.draw_circle(
 		at + Vector2(-0.55, -0.55) * radius, radius * 0.13, Color(1.0, 1.0, 1.0, 0.85)
 	)
+
+
+## The pimple bursts: its yellow content spreads from `center` until, at `share` 1, it
+## covers everything within `reach`, with drops flying ahead.
+static func draw_burst(
+	canvas: CanvasItem, center: Vector2, radius: float, share: float, reach: float
+) -> void:
+	var spread := radius + (reach - radius) * ease(share, 2.2)
+	canvas.draw_circle(center, spread + 14.0, Style.OUTLINE)
+	canvas.draw_circle(center, spread, MenuBackground.HEAD)
+	canvas.draw_circle(center, spread * 0.82, MenuBackground.HEAD.lightened(0.25))
+	for index in DROPS:
+		var way := Vector2.from_angle(TAU * index / DROPS + 0.2)
+		var far := radius * (1.5 + (3.5 + index % 3) * ease(share, 0.5))
+		var drop := radius * 0.2 * (1.0 - 0.6 * share)
+		canvas.draw_circle(center + way * (spread + far) * 0.6, drop + 4.0, Style.OUTLINE)
+		canvas.draw_circle(center + way * (spread + far) * 0.6, drop, MenuBackground.HEAD)

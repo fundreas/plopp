@@ -20,7 +20,7 @@ extends Control
 ## Next was pressed on the last card.
 signal finished
 
-enum Phase { IDLE, WAIT_TAP, MEMO, READY, DONE }
+enum Phase { IDLE, WAIT_TAP, MEMO, READY, LEAVING, DONE }
 
 const CARDS: Array[GDScript] = [
 	preload("res://scripts/intro/card_hello.gd"),
@@ -35,6 +35,12 @@ const MEMO_TAIL := 0.3
 const MIN_SHOW := 1.5
 const FADE_TIME := 0.3
 const POP_TIME := 0.25
+## The way out after next on the last card: the intro's music turns down while a
+## pimple grows over the card (LEAVE_FADE), then it bursts and its content covers the
+## screen (LEAVE_BURST); only then the intro is finished.
+const LEAVE_FADE := 1.4
+const LEAVE_BURST := 0.65
+const LEAVE_RADIUS := 120.0
 ## Whether music plays under the cards: set to false to switch it off.
 const MUSIC_ON := true
 ## That music, well below the voice.
@@ -78,6 +84,9 @@ var _memo_left := 0.0
 var _audible := false
 ## Seconds since the buttons appeared.
 var _shown_for := 0.0
+## Seconds since next on the last card, and the layer the way out is drawn on.
+var _leave_age := 0.0
+var _leave_layer: Control = null
 
 @onready var _cards: Control = %Cards
 @onready var _buttons: Control = %Buttons
@@ -148,9 +157,7 @@ func next() -> void:
 		return
 	_player.stop()
 	if _number >= CARDS.size():
-		_phase = Phase.DONE
-		_set_buttons(false)
-		finished.emit()
+		_leave()
 		return
 	_show_card(_number + 1, true)
 	_play_memo()
@@ -163,6 +170,9 @@ func advance(delta: float) -> void:
 			_player.stream_paused = SoundManager.away
 		if SoundManager.away:
 			return
+	if _phase == Phase.LEAVING:
+		_advance_leaving(delta)
+		return
 	var left := delta
 	if _phase == Phase.MEMO:
 		# The part of this step that still belongs to the memo moves the card while
@@ -178,6 +188,54 @@ func advance(delta: float) -> void:
 			_shown_for += left
 		_advance_cards(left)
 	_update_buttons()
+
+
+## True while the intro is on its way out (the music fading, the pimple bursting).
+func is_leaving() -> bool:
+	return _phase == Phase.LEAVING
+
+
+## Starts the way out: no buttons any more, a layer for the pimple over the card.
+func _leave() -> void:
+	_phase = Phase.LEAVING
+	_leave_age = 0.0
+	_set_buttons(false)
+	_leave_layer = Control.new()
+	_leave_layer.name = "Leave"
+	_leave_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_leave_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_leave_layer.draw.connect(_draw_leaving)
+	add_child(_leave_layer)
+
+
+func _advance_leaving(delta: float) -> void:
+	var before := _leave_age
+	_leave_age += delta
+	_advance_cards(delta)
+	if MUSIC_ON:
+		SoundManager.music_level = 1.0 - _leave_age / LEAVE_FADE
+	if before < LEAVE_FADE and _leave_age >= LEAVE_FADE:
+		SoundManager.play("pop")
+	_leave_layer.queue_redraw()
+	if _leave_age >= LEAVE_FADE + LEAVE_BURST:
+		_phase = Phase.DONE
+		finished.emit()
+
+
+## The pimple growing in the middle of the screen, trembling more and more, then
+## its burst.
+func _draw_leaving() -> void:
+	var center := _leave_layer.size / 2.0
+	if _leave_age < LEAVE_FADE:
+		var share := _leave_age / LEAVE_FADE
+		var shake := Vector2(sin(_leave_age * 61.0), cos(_leave_age * 47.0)) * 7.0 * share * share
+		var radius := LEAVE_RADIUS * ease(share, 0.5)
+		PloppTitle.draw_pimple(_leave_layer, center + shake, radius, _leave_age)
+		return
+	var burst := (_leave_age - LEAVE_FADE) / LEAVE_BURST
+	PloppTitle.draw_burst(
+		_leave_layer, center, LEAVE_RADIUS, minf(burst, 1.0), _leave_layer.size.length()
+	)
 
 
 func _advance_cards(delta: float) -> void:

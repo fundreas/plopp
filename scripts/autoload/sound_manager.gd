@@ -22,6 +22,7 @@ const SOUND_DIR := "res://assets/sounds/"
 const EXTENSIONS: Array[String] = ["ogg", "wav", "mp3"]
 const PLAYER_COUNT := 6
 const MUSIC_VOLUME_DB := -14.0
+const MUSIC_BUS := &"Music"
 const GRIP_SOUND := "grip"
 
 ## The two switches of the menu. Music off pauses it, so it goes on where it was;
@@ -52,6 +53,13 @@ var quiet: bool = false:
 var away: bool = false
 ## Name of the music that was last asked for ("" for none).
 var music_name: String = ""
+## How loud the music is, from 0 (silent) to 1 (its own volume): the intro turns its
+## music down with this before it ends. A new piece starts at 1 again.
+var music_level: float = 1.0:
+	set(value):
+		music_level = clampf(value, 0.0, 1.0)
+		var bus := AudioServer.get_bus_index(MUSIC_BUS)
+		AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(music_level, 0.0001)))
 ## Volume (dB) the grip loop was last set to.
 var grip_volume_db: float:
 	get:
@@ -77,9 +85,14 @@ func _ready() -> void:
 		player.name = "Player%d" % i
 		add_child(player)
 		_players.append(player)
+	# The music has a bus of its own, so it can be turned down while it plays
+	# (`music_level`): a bus's volume also reaches a sound the browser plays.
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(AudioServer.bus_count - 1, MUSIC_BUS)
 	_music_player = AudioStreamPlayer.new()
 	_music_player.name = "Music"
 	_music_player.volume_db = MUSIC_VOLUME_DB
+	_music_player.bus = MUSIC_BUS
 	add_child(_music_player)
 	_grip_player = AudioStreamPlayer.new()
 	_grip_player.name = "Grip"
@@ -122,6 +135,7 @@ func stop_all() -> void:
 	_music_stream = null
 	_music_started = false
 	music_name = ""
+	music_level = 1.0
 	stop_grip()
 
 
@@ -172,6 +186,7 @@ func play_music(piece: String, volume_db: float = MUSIC_VOLUME_DB) -> void:
 		return
 	_loop(stream)
 	_music_player.stop()
+	music_level = 1.0
 	_music_player.volume_db = volume_db
 	music_name = piece
 	_music_stream = stream

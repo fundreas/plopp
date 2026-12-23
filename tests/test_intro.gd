@@ -67,8 +67,21 @@ func _test_cards_in_order() -> void:
 		intro.advance(Intro.POP_TIME)
 		await get_tree().process_frame
 		await _tap_button("%NextButton")
-	_check_eq(ends, [5] as Array[int], "next on card 5 emits finished once")
-	_check(not intro.buttons_shown, "no buttons after the end")
+	_check(intro.is_leaving(), "next on card 5 starts the way out")
+	_check_eq(ends.size(), 0, "not finished at once")
+	_check(not intro.buttons_shown, "no buttons on the way out")
+	_check_eq(SoundManager.music_level, 1.0, "the music is at its volume when the way out starts")
+	var pops := SoundManager.active_sounds()
+	intro.advance(Intro.LEAVE_FADE / 2.0)
+	if Intro.MUSIC_ON:
+		_check(absf(SoundManager.music_level - 0.5) < 0.01, "half way the music is half as loud")
+	intro.advance(Intro.LEAVE_FADE / 2.0 + 0.01)
+	if Intro.MUSIC_ON:
+		_check_eq(SoundManager.music_level, 0.0, "then it is silent")
+	_check_eq(SoundManager.active_sounds(), pops + 1, "the pimple pops with a sound")
+	_check_eq(ends.size(), 0, "not finished while it bursts")
+	intro.advance(Intro.LEAVE_BURST)
+	_check_eq(ends, [5] as Array[int], "after the burst finished is emitted once")
 	intro.next()
 	intro.advance(5.0)
 	_check_eq(ends.size(), 1, "finished only once")

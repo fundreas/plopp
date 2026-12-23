@@ -223,8 +223,12 @@ tools/checks.sh --clean   # same, after deleting .godot/ (fresh-checkout import)
   code, his head is `face_neutral.svg`; `IntroPimple` is the story's one pimple, huge on card 3
   and on his forehead on cards 4 and 5): five cards, each plays its memo `intro_<n>` on the
   intro's own `%MemoPlayer` by itself; when it is over (stream length + `MEMO_TAIL` of
-  `advance()` time, not the player's signal) replay and next pop in; next on card 5 emits
-  `finished`. In a browser before any audio context runs (`Intro.needs_tap()`) card 1 waits
+  `advance()` time, not the player's signal) replay and next pop in; next on card 5 starts
+  the way out (`is_leaving()`): for `LEAVE_FADE` the intro's music turns down
+  (`SoundManager.music_level`, 1 to 0: the volume of the music's own bus `Music`, which also
+  reaches a sound the browser plays; a new piece starts at 1) while a pimple grows over the
+  card, then it bursts (`LEAVE_BURST`, sound `pop`, `PloppTitle.draw_burst` like the splash)
+  and only then `finished` is emitted. In a browser before any audio context runs (`Intro.needs_tap()`) card 1 waits
   under a play button (after the splash's tap one runs). Start flow: the splash's tap, while
   `SaveManager.intro_seen()` is false, leads to `GameState.show_intro()`, which
   connects `finished` to `GameState.finish_intro()` (note it seen, back to the menu, which

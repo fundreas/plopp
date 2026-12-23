@@ -691,9 +691,17 @@ func _test_first_start() -> void:
 			await _tap_button("%NextButton")
 	_check(not SaveManager.intro_seen(), "first start: not seen before the last next")
 	await _tap_button("%NextButton")
-	_check(await _wait_for_scene("MainMenu"), "first start: the last next opens the menu")
+	_check(intro.is_leaving(), "first start: the last next starts the way out")
+	_check_eq(get_tree().current_scene.name, "Intro", "first start: the intro fades out first")
+	_check(not SaveManager.intro_seen(), "first start: not seen before the way out is over")
+	intro.advance(Intro.LEAVE_FADE)
+	if Intro.MUSIC_ON:
+		_check_eq(SoundManager.music_level, 0.0, "first start: the intro's music is turned down")
+	intro.advance(Intro.LEAVE_BURST + 0.01)
+	_check(await _wait_for_scene("MainMenu"), "first start: after the burst the menu")
 	_check(SaveManager.intro_seen(), "first start: the intro is noted as seen")
 	_check(_music_is("music"), "first start: the game's music starts in the menu")
+	_check_eq(SoundManager.music_level, 1.0, "first start: the game's music is not turned down")
 	var music_player := SoundManager.get_node("Music") as AudioStreamPlayer
 	_check_eq(music_player.volume_db, SoundManager.MUSIC_VOLUME_DB, "first start: at its volume")
 	for i in 10:
